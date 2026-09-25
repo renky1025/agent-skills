@@ -13,9 +13,11 @@
 ## 核心设计与工程原则
 
 1. **契约化上下文传递 (Contract-Based Context Passing)**：每个 Skill 均定义明确的输入边界、产出契约（Outcome Contract）与完成标准（Done When），拒绝模糊盲注，确保多 Agent 协作时状态确定。
-2. **纯净规范与跨平台安全 (Zero-Garble & Pure ASCII Guarantee)**：文档与生成管道严守纯 ASCII 字符结构规范，杜绝特殊制表符引发的字符编码异常（`U+FFFD` / 乱码）。
-3. **单一真源与分层复用 (Single Source of Truth)**：通用能力（如 `de-ai-writing` 反 AI 腔调算法）沉淀为唯一真源，上层业务 Skill 引用而非重复硬编码。
-4. **渐进式降级 (Graceful Degradation)**：依赖外部可选插件或环境服务的技能，均提供完善的本地替代路径与确定性回退方案。
+2. **渐进式披露 (Progressive Disclosure)**：信息分层供给，Agent 只为当前需要的那一层付出上下文成本。`AGENTS.md` 为 Layer 0（常驻，说明"这个仓库怎么工作"）；frontmatter 的 `name` + `description` 为 Layer 1（仅用于判断是否匹配）；`SKILL.md` 为 Layer 2（规定任务方法，是**工作协议而非知识库**，上限 200 行）；`references/` 与 `examples/` 为 Layer 3（领域知识与实战案例，每条都必须写明"何时才读"）；`scripts/` 为 Layer 4（确定性执行）。把知识库塞进 `SKILL.md` 属于缺陷，不是特性。
+3. **纯净规范与跨平台安全 (Zero-Garble & Pure ASCII Guarantee)**：文档与生成管道严守纯 ASCII 字符结构规范，杜绝特殊制表符引发的字符编码异常（`U+FFFD` / 乱码）。由校验器强制执行，而非依赖人工约定。
+4. **单一真源与分层复用 (Single Source of Truth)**：通用能力（如 `de-ai-writing` 反 AI 腔调算法）沉淀为唯一真源，上层业务 Skill 引用而非重复硬编码。
+5. **渐进式降级 (Graceful Degradation)**：依赖外部可选插件或环境服务的技能，均提供完善的本地替代路径与确定性回退方案。
+6. **契约可机器校验 (Machine-Verifiable Contract)**：`scripts/validate_skills.py` 确定性校验整套契约——frontmatter 键白名单、章节齐全与顺序、长度预算、引用链接双向完整性、孤儿文件、编码安全、README 技能数一致性。校验未通过即视为未完成。
 
 ---
 
@@ -25,8 +27,10 @@
 agent-skills/
 +-- README.md                         # 权威架构与使用指南
 +-- README.zh-CN.md                   # 中文版架构与使用指南
++-- AGENTS.md                         # 仓库作业手册与 Skill 编写契约（常驻）
 +-- LICENSE                           # 开源许可证
-+-- SKILLS-UPGRADE-AUDIT.md           # 架构审计与治理报告
++-- scripts/
+|   +-- validate_skills.py            # 确定性契约校验器（frontmatter / 章节 / 链接 / 编码）
 |
 +-- [内容创作与自媒体]
 |   +-- article-deconstructor/        # 爆款文章 10 维结构解构器
@@ -71,6 +75,17 @@ agent-skills/
 +-- [Agent 运行时与外部集成]
     +-- chatgpt-bridge/               # 复用本机登录态驱动 ChatGPT 会话的外部专家桥
     +-- workbuddy-context-handoff/    # 桌面运行时基于 hooks 的上下文 handoff 门禁
+```
+
+每个技能目录内部遵循同一套契约：
+
+```
+<技能名>/
++-- SKILL.md          # Layer 2：工作流程、决策规则、约束、产出契约
++-- references/       # Layer 3：领域知识，按主题拆分，按需加载
++-- examples/         # Layer 3：实战案例与模板，按需加载
++-- scripts/          # Layer 4：确定性、可执行的原子操作
++-- assets/           # 静态输入：字体、样式表、组件库
 ```
 
 ---
@@ -534,22 +549,20 @@ pip install faster-whisper moviepy pyyaml requests
 
 ## 技能开发规范与贡献指南
 
-我们欢迎社区贡献新的生产级 Agent Skill！提交 PR 前请确保满足以下规范：
+我们欢迎社区贡献新的生产级 Agent Skill。规范以 **[`AGENTS.md`](AGENTS.md)** 为准 —— 编写或评审技能前请先通读，它才是始终同步的权威契约；本节只是索引，不能替代它。
 
-1. **目录结构**：
-   ```
-   my-new-skill/
-   +-- SKILL.md                 # 必需：完整行为规范与契约文档
-   +-- scripts/                 # 可选：Python/Node.js/Shell 执行脚本
-   +-- references/              # 可选：模块化参考资料与 Schema 定义
-   +-- assets/                  # 可选：静态模板、组件与样式表
-   ```
-2. **SKILL.md 必备结构**：
-   - **YAML Frontmatter**：包含 `name`, `description`, `version`, `argument-hint` 等元数据。
-   - **Outcome Contract**：明确定义产出内容（Outcome）、完成判定（Done When）与验证凭证（Evidence）。
-   - **Hard Rules**：列出绝对禁止的负向行为与执行硬边界。
-   - **去 AI 味与纯 ASCII 约束**：生成内容严禁使用易引起乱码的 Unicode 字符，必须使用纯 ASCII 符号替代。
-3. **安全审查通过**：新增技能必须通过 `skill-security-check` 的静态安全审计（无 P0/P1 风险项）。
+提交 PR 前请确保：
+
+1. **目录结构**：遵循[仓库结构全景](#仓库结构全景)中的内部契约。`SKILL.md` 必需；`references/`、`examples/`、`scripts/`、`assets/` 可选。一个目录即一个技能，frontmatter 的 `name` 必须与目录名完全一致。
+2. **`SKILL.md` 是工作协议，不是知识库**：它只回答 WHEN / WHAT / HOW / CONSTRAINT / OUTPUT。凡是解释"为什么"或提供背景的内容，一律移到 `references/`，一个主题一个文件。
+3. **frontmatter 只允许白名单键**：`name`、`description`、`version`、`license`、`allowed-tools`、`agent_created`、`user-invocable`、`disable-model-invocation`、`argument-hint`。触发词必须写进 `description`——单独的 `when_to_use` / `triggers` 字段模型根本看不到，属于无效配置。
+4. **章节必须齐全且按序**：Purpose、When to Use、When NOT to Use、Workflow、Decision Rules、Constraints、Verification、Output、References。仅在确有内容时才追加 Priority / Stop Conditions / Examples / Scripts / Troubleshooting / Related Skills。
+5. **长度预算**：`SKILL.md` 目标 150 行，硬上限 200 行。超过上限即说明有知识本该待在 `references/`。
+6. **每条引用都必须写明加载条件**：`- references/a.md —— 仅当受影响的组件是 C++ 时读` 才是正确写法；而"开始前请阅读 a.md、b.md、c.md"这类裸清单会被拒绝，因为它实际退化成了"一次性加载全部知识"。
+7. **编码安全**：不得出现 `U+FFFD`，不得出现制表符块字符（`U+2500`-`U+257F`）—— 改用 ASCII 的 `- | + \`。代码块内优先用 `->` 而非 `→`。
+8. **必须通过校验**：`python3 scripts/validate_skills.py` 零错误；新增技能应做到 `--strict` 也干净。
+9. **安全审查通过**：新增技能必须通过 `skill-security-check` 的静态安全审计（无 P0/P1 风险项）。
+10. **双版 README 同步登记**：仓库结构树、技能全景矩阵、技能总数标题、详细指南条目编号 —— 四处，两个文件，必须同时更新。
 
 ---
 

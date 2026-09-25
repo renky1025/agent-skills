@@ -94,3 +94,16 @@ message = { id, author: { role }, content: { content_type, parts }, create_time,
   保留即可，不要当成正文噪音删掉。
 - 检索返回的 `snippet` 是 markdown 原文，含 `>` `#` `**` 等符号，展示时可压缩空白，
   但**不要**改写内容后再声称是原文。
+
+## 六、`ask` 的返回形状
+
+`ask` 同时把结果写入 `--out` 指定的 JSON：
+
+```json
+{ "ok": true, "matchedLastUserMessage": true, "conversationId": "...",
+  "title": "...", "url": "https://chatgpt.com/c/...", "answerChars": 2353,
+  "answer": "<完整 markdown>", "transcriptTurns": ["user","assistant"] }
+```
+
+- `ok = answer && matched`；`matchedLastUserMessage` 的含义见第三节。
+- 仅当 `ok: false` 才降级到 DOM 兜底，此时结果里会带 `domFallback: { role, chars }`。

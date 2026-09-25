@@ -26,7 +26,7 @@ import os
 import sys
 from pathlib import Path
 
-# ── language code → Qwen3 language name ──────────────────────────────
+# -- language code → Qwen3 language name ------------------------------
 LANG_MAP: dict[str, str] = {
     "zh": "Chinese",      "en": "English",       "ja": "Japanese",
     "ko": "Korean",       "fr": "French",        "de": "German",
@@ -40,7 +40,7 @@ LANG_MAP: dict[str, str] = {
     "ro": "Romanian",     "yue": "Cantonese",
 }
 
-# ── model name aliases ───────────────────────────────────────────────
+# -- model name aliases -----------------------------------------------
 # Key: CLI argument.  Value: (label, HuggingFace id)
 MODEL_MAP: dict[str, tuple[str, str]] = {
     "0.6B":  ("0.6B",  "Qwen/Qwen3-ASR-0.6B"),
@@ -57,7 +57,7 @@ MODEL_MAP: dict[str, tuple[str, str]] = {
 FORCED_ALIGNER_ID = "Qwen/Qwen3-ForcedAligner-0.6B"
 
 
-# ── helpers ──────────────────────────────────────────────────────────
+# -- helpers ----------------------------------------------------------
 
 def _get_device() -> tuple[str, "torch.dtype"]:  # noqa: F821
     import torch
@@ -99,7 +99,7 @@ def _fmt_vtt(s: float) -> str:
     return f"{h:02d}:{m:02d}:{sec:02d}.{ms:03d}"
 
 
-# ── output writers ───────────────────────────────────────────────────
+# -- output writers ---------------------------------------------------
 
 def _write_srt(segments: list[tuple[float, float, str]], path: str) -> None:
     with open(path, "w", encoding="utf-8") as f:
@@ -148,7 +148,7 @@ OUTPUT_FORMATS: dict[str, tuple[str, callable]] = {
 }
 
 
-# ── check / install ──────────────────────────────────────────────────
+# -- check / install --------------------------------------------------
 
 def _check_prerequisites() -> bool:
     try:
@@ -170,7 +170,7 @@ def _check_prerequisites() -> bool:
         return False
 
 
-# ── core ─────────────────────────────────────────────────────────────
+# -- core -------------------------------------------------------------
 
 def run_asr(
     audio_path: str,
@@ -268,7 +268,7 @@ def run_asr(
     print(f"Done — {seg_count} segments, {char_count} chars", file=sys.stderr)
 
 
-# ── CLI ──────────────────────────────────────────────────────────────
+# -- CLI --------------------------------------------------------------
 
 def main() -> None:
     parser = argparse.ArgumentParser(

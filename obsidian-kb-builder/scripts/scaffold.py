@@ -30,24 +30,24 @@ SCHEMA_MD = """# Wiki Schema（知识库配置规范）
 
 ```
 <vault>/
-├── raw/                    # 原始素材（AI 只读，不会修改）
-│   ├── articles/           # 网页文章
-│   ├── tweets/             # X / Twitter 内容
-│   ├── wechat/             # 微信公众号文章
-│   ├── xiaohongshu/        # 小红书内容
-│   ├── zhihu/              # 知乎内容
-│   ├── pdfs/               # PDF 文件
-│   ├── notes/              # 手写笔记
-│   └── assets/             # 图片等附件（fetch_source.py 自动下载到这里）
-├── wiki/                   # 知识库主体（AI 写，你看）
-│   ├── entities/           # 实体页（人物、组织、概念、技术）
-│   ├── topics/             # 主题页（研究主题、知识领域）
-│   ├── sources/            # 素材摘要页（每个素材一篇摘要）
-│   ├── comparisons/        # 对比分析页
-│   └── synthesis/          # 综合分析页
-├── index.md                # 内容索引（目录）
-├── log.md                  # 操作日志（时间线）
-└── .wiki-schema.md         # 本文件（配置规范）
++-- raw/                    # 原始素材（AI 只读，不会修改）
+|   +-- articles/           # 网页文章
+|   +-- tweets/             # X / Twitter 内容
+|   +-- wechat/             # 微信公众号文章
+|   +-- xiaohongshu/        # 小红书内容
+|   +-- zhihu/              # 知乎内容
+|   +-- pdfs/               # PDF 文件
+|   +-- notes/              # 手写笔记
+|   +-- assets/             # 图片等附件（fetch_source.py 自动下载到这里）
++-- wiki/                   # 知识库主体（AI 写，你看）
+|   +-- entities/           # 实体页（人物、组织、概念、技术）
+|   +-- topics/             # 主题页（研究主题、知识领域）
+|   +-- sources/            # 素材摘要页（每个素材一篇摘要）
+|   +-- comparisons/        # 对比分析页
+|   +-- synthesis/          # 综合分析页
++-- index.md                # 内容索引（目录）
++-- log.md                  # 操作日志（时间线）
++-- .wiki-schema.md         # 本文件（配置规范）
 ```
 
 ## 页面命名规范

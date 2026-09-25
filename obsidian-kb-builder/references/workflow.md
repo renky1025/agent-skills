@@ -8,16 +8,16 @@
 
 ```
 输入(目录/文档/URL)
-   │
-   ├─ 首次：scaffold.py 建 vault 结构 + .wiki-schema.md + index.md + log.md
-   │
-   ├─ 每个输入：fetch_source.py → raw/<subdir>/<date>-<slug>.md（文本+图片本地化）
-   │
-   ├─ Ingest（AI 执行）：读 raw 源 → 写 wiki/ 各类页面 → 页面间加 [[链接]] → 更新 index/log
-   │
-   ├─ Query：对 wiki 提问，答案附 [[引用]]，好答案存回 wiki
-   │
-   └─ Lint / 导出：export_graph.py 输出图数据；定期体检矛盾/孤儿页
+   |
+   +- 首次：scaffold.py 建 vault 结构 + .wiki-schema.md + index.md + log.md
+   |
+   +- 每个输入：fetch_source.py -> raw/<subdir>/<date>-<slug>.md（文本+图片本地化）
+   |
+   +- Ingest（AI 执行）：读 raw 源 -> 写 wiki/ 各类页面 -> 页面间加 [[链接]] -> 更新 index/log
+   |
+   +- Query：对 wiki 提问，答案附 [[引用]]，好答案存回 wiki
+   |
+   \- Lint / 导出：export_graph.py 输出图数据；定期体检矛盾/孤儿页
 ```
 
 ## 二、输入处理

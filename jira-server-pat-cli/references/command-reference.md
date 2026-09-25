@@ -92,6 +92,17 @@ python3 scripts/jira_cli.py update PROJ-123 --fields-file ./fields.json
 
 Always discover issue type and custom field IDs from the target instance, and verify allowed fields with `create-fields` or Jira's `editmeta` endpoint before sending them. `--issue-type-id` exists for an offline dry-run or a previously discovered ID; it is not a portable default. Never assume that a custom field name or ID is portable across instances.
 
+Paged search with an explicit field list:
+
+```bash
+python3 scripts/jira_cli.py search \
+  "project = PROJ ORDER BY updated DESC" \
+  --fields key,summary,status,assignee,updated \
+  --limit 200
+```
+
+`search` issues `POST /rest/api/2/search` and iterates `startAt` / `maxResults` / `total`, so it must be used instead of assuming a single response contains every match. `--limit 0` means "all results".
+
 ## Comments
 
 ```bash
@@ -171,3 +182,29 @@ Jira Service Management REST APIs commonly cover:
 - Service desks, customers, organizations, requests, request participants, approvals, queues, and SLA information.
 
 These application-specific APIs are intentionally accessed through `request` rather than hardcoded into the core CLI because their paths and payloads vary more by installed product and version.
+
+## Capability groups deliberately left to `request`
+
+The following are exposed through `request` instead of dedicated subcommands. Verify each against
+the target version's official documentation before relying on it:
+
+- Version-dependent platform features: issue properties, remote links, notifications, bulk create,
+  archive/restore, move, and clone.
+- Administrative features: project roles, versions, components, filters, dashboards, workflow,
+  screens, and permission schemes.
+- Jira Software `/rest/agile/1.0`: boards, backlog, sprints, epics, and rank.
+- Jira Service Management: service desks, customers, organizations, requests, participants,
+  approvals, queues, and SLA.
+- Plugin-provided custom REST endpoints.
+
+The generic CLI must not assume Jira Software or Jira Service Management is installed, and must not
+assume the current user holds administrator rights.
+
+## Official sources
+
+- Jira Data Center REST API reference — select the documentation matching the target Jira version.
+- Jira REST API examples — create, edit, comment, search, and create metadata.
+- Atlassian Personal Access Tokens documentation — supported versions, creation, Bearer usage, and
+  revocation.
+- Atlassian attachment REST documentation — multipart upload, `X-Atlassian-Token: nocheck`,
+  permissions, and size limits.

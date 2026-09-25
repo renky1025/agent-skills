@@ -13,9 +13,11 @@ A production-grade, open-source collection of Agent Skills for next-generation a
 ## Core Design & Engineering Principles
 
 1. **Contract-Based Context Passing**: Every skill defines explicit input boundaries, an Outcome Contract, and a Done-When standard. No vague blind injection — state stays deterministic in multi-agent collaboration.
-2. **Zero-Garble & Pure ASCII Guarantee**: Documents and generation pipelines strictly follow an ASCII-safe structure to eliminate encoding corruption (`U+FFFD` / mojibake) caused by decorative Unicode characters.
-3. **Single Source of Truth**: Generic capabilities (e.g., the `de-ai-writing` anti-AI-tone algorithm) are centralized as the single source of truth; upper-layer skills reference them instead of duplicating logic.
-4. **Graceful Degradation**: Skills that depend on optional plugins or external services always ship with local fallback paths and deterministic degradation strategies.
+2. **Progressive Disclosure**: Information is layered so an agent pays only for what it needs. `AGENTS.md` is Layer 0 (always resident, how the repository works); the frontmatter `name` + `description` is Layer 1 (discovery only); `SKILL.md` is Layer 2 (the method, and a *protocol*, never a knowledge base, capped at 200 lines); `references/` and `examples/` are Layer 3 (domain knowledge and worked cases, each entry carrying an explicit load condition); `scripts/` is Layer 4 (deterministic execution). A `SKILL.md` that inlines a knowledge base is a defect, not a feature.
+3. **Zero-Garble & Pure ASCII Guarantee**: Documents and generation pipelines strictly follow an ASCII-safe structure to eliminate encoding corruption (`U+FFFD` / mojibake) caused by decorative Unicode characters. Enforced by the validator, not by convention.
+4. **Single Source of Truth**: Generic capabilities (e.g., the `de-ai-writing` anti-AI-tone algorithm) are centralized as the single source of truth; upper-layer skills reference them instead of duplicating logic.
+5. **Graceful Degradation**: Skills that depend on optional plugins or external services always ship with local fallback paths and deterministic degradation strategies.
+6. **Machine-Verifiable Contract**: `scripts/validate_skills.py` enforces the whole contract deterministically — frontmatter key whitelist, section presence and order, length budget, reference link integrity in both directions, orphan files, encoding safety, and README count consistency. A skill is not done until the validator passes clean.
 
 ---
 
@@ -25,8 +27,10 @@ A production-grade, open-source collection of Agent Skills for next-generation a
 agent-skills/
 +-- README.md                         # Authoritative architecture & usage guide (EN)
 +-- README.zh-CN.md                   # Architecture & usage guide (Chinese)
++-- AGENTS.md                         # Repository operating manual & skill authoring contract (always resident)
 +-- LICENSE                           # Open-source license
-+-- SKILLS-UPGRADE-AUDIT.md           # Architecture audit & governance report
++-- scripts/
+|   +-- validate_skills.py            # Deterministic contract validator (frontmatter, sections, links, encoding)
 |
 +-- [Content Creation & Media]
 |   +-- article-deconstructor/        # 10-dimension viral-article deconstruction
@@ -71,6 +75,17 @@ agent-skills/
 +-- [Agent Runtime & Integration]
     +-- chatgpt-bridge/               # Bridge to the user's logged-in ChatGPT session over CDP
     +-- workbuddy-context-handoff/    # Hook-based context handoff gate for the desktop runtime
+```
+
+Every skill directory follows the same internal contract:
+
+```
+<skill-name>/
++-- SKILL.md          # Layer 2: workflow, decision rules, constraints, output contract
++-- references/       # Layer 3: domain knowledge, split by topic, loaded only when needed
++-- examples/         # Layer 3: worked cases and templates, loaded only when needed
++-- scripts/          # Layer 4: deterministic, executable operations
++-- assets/           # Static inputs: fonts, stylesheets, component libraries
 ```
 
 ---
@@ -534,22 +549,20 @@ pip install faster-whisper moviepy pyyaml requests
 
 ## Skill Development Standards & Contribution Guide
 
-Community contributions of new production-grade Agent Skills are welcome! Before submitting a PR, please ensure:
+Community contributions of new production-grade Agent Skills are welcome. The normative, always-current contract lives in **[`AGENTS.md`](AGENTS.md)** — read it before authoring or reviewing a skill. The summary below is a pointer, not a substitute.
 
-1. **Directory structure**:
-   ```
-   my-new-skill/
-   +-- SKILL.md                 # Required: full behavior spec & contract document
-   +-- scripts/                 # Optional: Python/Node.js/Shell scripts
-   +-- references/              # Optional: modular reference material & schemas
-   +-- assets/                  # Optional: static templates, components, stylesheets
-   ```
-2. **Required SKILL.md structure**:
-   - **YAML Frontmatter**: `name`, `description`, `version`, `argument-hint`, etc.
-   - **Outcome Contract**: explicitly defines the Outcome, Done-When criteria, and Evidence.
-   - **Hard Rules**: lists absolutely prohibited behaviors and hard execution boundaries.
-   - **Anti-AI-tone & pure-ASCII constraint**: generated content must never use corruption-prone Unicode characters; use pure-ASCII symbols instead.
-3. **Security review passed**: new skills must pass the `skill-security-check` static security audit (no P0/P1 findings).
+Before submitting a PR:
+
+1. **Directory structure** follows the internal contract shown under [Repository Structure](#repository-structure): `SKILL.md` required; `references/`, `examples/`, `scripts/`, `assets/` optional. One directory = one skill; `name` must equal the directory name.
+2. **`SKILL.md` is a work protocol, not a knowledge base.** It answers WHEN / WHAT / HOW / CONSTRAINT / OUTPUT. Anything that explains *why* or supplies *background* belongs in `references/`, one topic per file.
+3. **Frontmatter is restricted to a whitelist**: `name`, `description`, `version`, `license`, `allowed-tools`, `agent_created`, `user-invocable`, `disable-model-invocation`, `argument-hint`. Trigger phrases must live inside `description` — a separate `when_to_use` or `triggers` field is invisible to the model and therefore dead weight.
+4. **Required sections, in order**: Purpose, When to Use, When NOT to Use, Workflow, Decision Rules, Constraints, Verification, Output, References. Add Priority / Stop Conditions / Examples / Scripts / Troubleshooting / Related Skills only when they carry real content.
+5. **Length budget**: `SKILL.md` targets 150 lines and hard-caps at 200. Over the cap means knowledge that belongs in `references/`.
+6. **Every reference entry states when to load it.** `- references/a.md — read only when the affected component is C++` is correct; a bare `Before starting, read: a.md, b.md, c.md` list is rejected, because it silently degrades back to loading everything at once.
+7. **Encoding safety**: no `U+FFFD`, no Box Drawing characters (`U+2500`-`U+257F`) — use ASCII `- | + \`. Inside code fences, `->` is preferred over `→`.
+8. **Validation must pass**: `python3 scripts/validate_skills.py` reports zero errors, and `--strict` should be clean for new work.
+9. **Security review passed**: new skills must pass the `skill-security-check` static security audit (no P0/P1 findings).
+10. **Register in both READMEs**: repository tree, catalog table, the skill-count heading, and the numbered guide entry — four places, two files, always together.
 
 ---
 

@@ -203,7 +203,7 @@ def main():
     print(f"Segments: {len(segments)}  |  atempo: [{args.min_atempo}, {args.max_atempo}]  "
           f"gap-bridge: {args.gap_bridge}s", file=sys.stderr)
 
-    # ── Phase 1: generate TTS with voice consistency ──
+    # -- Phase 1: generate TTS with voice consistency --
     ref_audio_path = None
     ref_text = None
     raw_files: list[str | None] = [None] * len(segments)
@@ -241,7 +241,7 @@ def main():
 
     print(f"TTS done: {tts_ok}/{len(segments)} segments OK", file=sys.stderr)
 
-    # ── Phase 2: adjust speed + smart gap bridging ──
+    # -- Phase 2: adjust speed + smart gap bridging --
     audio_files = []
     start_times = []
     prev_end_time = 0.0
@@ -286,7 +286,7 @@ def main():
         start_times.append(use_start)
         prev_end_time = use_start + adj_dur
 
-    # ── Phase 3: concatenate ──
+    # -- Phase 3: concatenate --
     max_end = max((seg["end"] for seg in segments), default=0)
     total_dur = max_end + 2.0
 

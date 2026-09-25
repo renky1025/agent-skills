@@ -337,10 +337,11 @@ class VideoProcessor:
 
     def _apply_template(self, content: Dict, video_type: str, output_format: str) -> str:
         """应用模板"""
-        template_path = Path(__file__).parent.parent / "templates" / f"{video_type}.md"
+        template_dir = Path(__file__).parent.parent / "references" / "templates"
+        template_path = template_dir / f"{video_type}.md"
 
         if not template_path.exists():
-            template_path = Path(__file__).parent.parent / "templates" / "note.md"
+            template_path = template_dir / "note.md"
 
         with open(template_path, 'r', encoding='utf-8') as f:
             template = f.read()
@@ -348,7 +349,12 @@ class VideoProcessor:
         # 简单的变量替换 (实际应该用模板引擎如 Jinja2)
         result = template
         for key, value in content.items():
-            placeholder = f"{{{{{}}}}}"
+            # Must be a PLAIN string, not an f-string: with str.format semantics the
+            # brace pairs collapse to literal braces, so "{{{{{}}}}}".format(key) == "{{key}}",
+            # which is the placeholder syntax the templates in references/templates/ use.
+            # Adding an 'f' prefix makes the interpreter consume those pairs as escapes and
+            # raises SyntaxError at import time.
+            placeholder = "{{{{{}}}}}"
             result = result.replace(placeholder.format(key), str(value) if value else "")
 
         return result
