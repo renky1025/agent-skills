@@ -94,7 +94,7 @@ Every skill directory follows the same internal contract:
 
 | Skill | Category | Core Positioning | Trigger Keywords | Dependencies |
 |---|---|---|---|---|
-| **de-ai-writing** | Writing | 36 AI-tone pattern detectors, 3-layer vocabulary filtering, 5-step human-voice calibration | `/de-ai`, remove AI tone, humanize writing | None |
+| **de-ai-writing** | Writing | Deterministic detect.py scanner, 40+ pattern detectors, 3-layer vocabulary filtering, anti-drift & voice calibration | `/de-ai`, remove AI tone, humanize writing | Python 3 stdlib |
 | **wechat-article-writer** | Writing | Pain-point-driven topics, three-section skeleton, emotion mapping, low-creativity compliance | write WeChat article, viral copy | None |
 | **weitoutiao-creator** | Writing | 5 writing styles x 10 frameworks, 300-character high-conversion micro-post generation | micro-post, Toutiao copy | None |
 | **snowflake-novel-writer** | Writing | Snowflake method 10-step long-form fiction, desire arcs, 3-pass AI-tone removal | write a novel, snowflake method | None |
@@ -134,13 +134,18 @@ Every skill directory follows the same internal contract:
 ### 1. Content Creation & Self-Media
 
 #### 1. de-ai-writing (AI-Tone Removal & Human-Voice Calibration)
-- **Features**: The library's **single source of truth** for anti-AI-tone. 36 machine-writing pattern detectors (hollow sublimation, unnecessary symmetrical parallelism, -ing superficial analysis, officialese connectors), 3-tier banned-word lists (Tier 1/2/3 absolute bans & replacements), and a 5-step human-rewrite flow.
-- **Triggers**: remove AI tone, make this sound human, remove officialese.
+- **Features**: The library's **single source of truth** for anti-AI-tone. Built-in `scripts/detect.py` deterministic scanner (zero-dependency, sentence-length CV rhythm check, zero-width char scrubber), 40+ machine-writing pattern detectors (significance inflation, superficial -ing tails, negative parallelisms, corporate buzzwords), 3-tier banned-word lists, anti-semantic-drift rules (<=1.25x word count cap), silence contract, and human-voice calibration.
+- **Triggers**: remove AI tone, make this sound human, remove officialese, de-slop.
 - **Usage**:
   ```
   /de-ai <text> [--strength=light|medium|heavy]
   ```
-- **Output**: Before/after comparison, traced modification list, human-voice naturalness self-check score.
+- **CLI Usage**:
+  ```bash
+  python3 de-ai-writing/scripts/detect.py draft.md
+  python3 de-ai-writing/scripts/detect.py --clean draft.md
+  ```
+- **Output**: Cleaned humanized draft (default silence mode), or full before/after comparison with 7-dimension scorecard and JSON report when requested.
 
 #### 2. wechat-article-writer (WeChat & Self-Media Long-Form Creation Flow)
 - **Features**: Pain-point-driven topic selection, the "three-section framework" (01/02/03 structure), 4 high-conversion openings and 3 strong closings. Enforces WeChat's low-creativity avoidance standards with a 4-dimension pre-publish audit (information gain, originality, content density, AI involvement; max 20 points, auto-reject below 12).
