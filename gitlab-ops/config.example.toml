@@ -1,0 +1,26 @@
+# gitlab-ops 配置示例
+# 复制为 ~/.config/gitlab-ops/config.toml，然后 chmod 600。
+# 也可直接运行: glops init --url <URL> --ca-bundle <PEM> --set-default
+
+default_instance = "eitdev"
+
+# 自托管实例（内部 CA 场景）
+[instances.eitdev]
+url = "https://gitlab.eitdev.internal"
+# 推荐用环境变量承载 token，避免明文落盘
+token_env = "GITLAB_TOKEN"
+# token = "glpat-xxxxxxxxxxxxxxxxxxxx"   # 仅在不便用环境变量时启用
+# 内部 CA 的根证书（PEM）。Python 不读 macOS Keychain，必须显式指定
+ca_bundle = "/Users/<you>/.config/gitlab-ops/root.crt"
+# git over SSH 端口，与 HTTP 端口不同时填
+git_ssh_port = 2222
+# 可选：该实例默认项目，省去每次 --project
+# default_project = "Group/Project"
+
+# 公共实例
+[instances.gitlab]
+url = "https://gitlab.com"
+token_env = "GITLAB_COM_TOKEN"
+
+# 关闭 TLS 校验（仅排障，不要长期启用）
+# insecure = true

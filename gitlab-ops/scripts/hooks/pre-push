@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# pre-push hook: 拒绝直推受保护分支，并校验分支命名。
+# 安装: cp 到 <repo>/.git/hooks/pre-push && chmod +x
+# 临时放行: git push --no-verify
+# 覆盖入口: export GLOPS=/path/to/scripts/glops.py（默认从 PATH 上找）
+set -euo pipefail
+
+GLOPS="${GLOPS:-$(command -v glops || true)}"
+
+if [ -z "$GLOPS" ] || [ ! -f "$GLOPS" ]; then
+  echo "pre-push: 未找到 glops（请装到 PATH 或设 GLOPS），跳过校验" >&2
+  exit 0
+fi
+
+status=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+  branch="${remote_ref#refs/heads/}"
+  if ! python3 "$GLOPS" lint branch "$branch"; then
+    status=1
+  fi
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "推送被拒绝：分支名不符合规范或目标是受保护分支。" >&2
+  echo "改名: git branch -m <type>/<slug>；确实需要强推请用 --no-verify。" >&2
+fi
+exit "$status"

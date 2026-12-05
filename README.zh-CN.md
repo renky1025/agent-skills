@@ -56,6 +56,7 @@ agent-skills/
 |   +-- clean-code/                   # 《Clean Code》17 章全书知识体系与重构指南
 |   +-- design-md-extractor/          # Web 视觉设计系统逆向提取器 (DESIGN.md)
 |   +-- github-analyzer/              # GitHub 仓库极速 5 维解构报告生成器
+|   +-- gitlab-ops/                   # GitLab REST v4 + PAT CLI：issue / MR / 分支 / 提交 + 规范校验
 |   +-- jira-server-pat-cli/          # Jira Server/Data Center 通用管理 CLI
 |   +-- llm-aiops/                    # 大模型 AIOps 运维与根因定位研究参考库
 |   +-- project-workflow/             # 既有项目的上下文定位与轻量工作流路由
@@ -115,6 +116,7 @@ agent-skills/
 | **skill-security-check** | 工程 | 11 项静态安全审计扫描（注入、越权、敏感路径、凭证泄漏） | `security-check.js`, 技能审计, 漏洞扫描 | Node.js, TypeScript |
 | **github-analyzer** | 工程 | 5 维度 GitHub 仓库极速解构分析（定位/痛点/架构/上手/亮点） | 分析 GitHub 项目, review this repo | Python / Node.js, curl |
 | **design-md-extractor** | 工程 | 从 Web 逆向提取排版/配色/空间规范并输出 DESIGN.md | 提取设计系统, 页面设计规范, DESIGN.md | 浏览器 / Node.js |
+| **gitlab-ops** | 工程 | GitLab REST v4 + PAT CLI：issue / MR / 分支 / 提交操作，Conventional Commits 与分支命名校验，内部 CA 与多实例支持，dry-run + `--yes` 风险分级 | GitLab 提 issue, 建 MR, review MR, commit 规范, glops | Python 3.11+ 标准库 |
 | **jira-server-pat-cli** | 工程 | 通用 Jira Server/Data Center REST CLI，支持 PAT 本地持久化（0600 配置复用）、内部 CA、元数据发现和完整 issue 生命周期 | Jira CLI, PAT, JQL, issue 管理 | Python 3 标准库 |
 | **llm-aiops** | 工程 | 大模型在云原生运维、故障定位（RCA）与日志解析的研究知识库 | AIOps, 根因定位, 故障排查知识库 | 无 |
 | **project-workflow** | 工程 | 定位项目自带说明/构建/测试入口，再路由到一条可验证工作流（新增/排错/重构/项目特有），并显式报告未验证范围 | 项目工作流, 从哪读起, 验证范围 | 无 |
@@ -131,7 +133,7 @@ agent-skills/
 
 ---
 
-## 33 个技能详细功能与使用指南
+## 34 个技能详细功能与使用指南
 
 ### 一、深度写作与自媒体矩阵 (Content Creation & Media)
 
@@ -394,11 +396,26 @@ agent-skills/
 - **判定规则**：文档与可执行结果冲突时以实际执行结果为准并报告差异，不静默择一；无法建立最小复现时先补观测而不是凭猜测改代码；影响面超出当前验证能力时先缩小改动，而不是降低验证标准。
 - **核心产出**：可直接交接的上下文包：定位结论（项目根目录、当前基线、关键入口）、工作流选择与理由、验证结果（命令、实际结果、通过/失败）、显式声明的未验证范围与盲点。相关能力只引用不重复：`agent-coding-style`、`workbuddy-context-handoff`、`clean-code`、`claude-simplify`。
 
+#### 25. gitlab-ops (GitLab REST v4 CLI 与提交规范校验)
+- **功能特性**：单入口 CLI（`scripts/glops.py`，包实现在 `scripts/glops/`），把原先只能在 Web 上点鼠标完成的 GitLab 操作变成可脚本化、可自检、对 agent 可靠的命令：issue 增删改查与评论、merge request 全流程（创建 / 看改动 / 批准 / 评论 / 合并）、分支与提交查询、tag 列举与远端文件读取，外加**对 commit message 与分支名的确定性规范校验**（判据取仓库内的规范文档）。三条设计取向是强制项而非建议：只走 REST v4 + PAT（浏览器会话 cookie 会被 2FA 与 CSRF 打断、无法在 CI 复用）；`references/conventions.md` 是规范唯一权威，linter 只判定机器可判的部分；写操作先 `--dry-run` 预览，不可逆或影响他人的操作必须 `--yes`。通过显式 `--ca-bundle` 支持内部 CA 签发的自托管实例（Python 默认 SSL 上下文不读 macOS Keychain，`curl` 能通不代表脚本能通），多实例按名称或环境变量切换；`--project` 从 `git remote origin` 推断，因此在仓库内多数命令无需指定项目。
+- **触发意图**：GitLab 提 issue、建 MR、review MR、合并 MR、commit message 规范、分支命名规范、`glops`、GitLab API、PAT、自托管 GitLab TLS。
+- **调用方式**：
+  ```bash
+  python3 <skill>/scripts/glops.py init --url https://gitlab.example.com --set-default
+  glops doctor                                      # 配置 / TLS / token / 项目可达
+  glops lint branch-name --title "..." --issue 12 --kind fix
+  glops lint commit -m "feat(qa): ..."              # 提交前必须通过
+  glops mr create --title "fix(qa): ..." -d @/tmp/mr-body.md --close-issue 12
+  glops mr merge 12 --squash --yes                  # 高风险：先 --dry-run
+  ```
+  风险分级而非一刀切：创建、评论、字段更新、approve、建分支直接执行；合并、删除与任何 DELETE 必须 `--yes`，非交互环境缺该参数会硬失败，"假设用户同意"在结构上不可能发生。label / assignee / milestone 一律不推断——先 `glops project labels` 查再问人。token 不进入输出、日志与 `--json`，`doctor` 只报来源。
+- **核心产出**：默认渲染表格（长文本截断），或 `--json` 返回 GitLab 原始对象（字段与官方文档一致），供机器或 agent 判断。随技能附带仓库级 `commit-msg` / `pre-push` hook，`glops` 不在 PATH 时只告警放行、不阻塞提交；31 个单元测试覆盖规范校验逻辑。
+
 ---
 
 ### 四、认知学习与教育实验室 (Cognitive Learning & Education)
 
-#### 25. grasp (十维认知框架 x 费曼加速学习协议)
+#### 26. grasp (十维认知框架 x 费曼加速学习协议)
 - **功能特性**：基于「十维认知模型」（名称、类别、定义、特征、结构、功能、运行条件、历史演进、未来趋势、潜在风险）与费曼教学法。提供 7 个交互式学习阶段（锚定、探索、结构化、费曼输出、主动回忆、跨领域迁移、复习），构建深层概念理解。
 - **触发意图**：`/grasp <主题>`、深度学习一个概念、彻底搞懂某技术、概念拆解。
 - **调用方式**：
@@ -407,7 +424,7 @@ agent-skills/
   ```
 - **核心产出**：十维概念雷达图、概念架构 ASCII 关系图、主动回忆自测题库。
 
-#### 26. teach-eli5 (Matt Pocock 教学法小白友好交互课件引擎)
+#### 27. teach-eli5 (Matt Pocock 教学法小白友好交互课件引擎)
 - **功能特性**：融合 Matt Pocock `teach` 教学方法论（MISSION 学习目标锚定、最近发展区 ZPD 选材、术语表 glossary 与学习记录 ADR 沉淀、资产 assets 复用）与 ELI5（Explain Like I'm 5）小白约束。将复杂主题拆解为「图多、字少、生活类比先行」的独立自包含精美 HTML 教学页。
 - **触发意图**：`/eli5 <主题>`、用大白话讲明白、给外行解释技术、做个看图就懂的教学页。
 - **调用方式**：
@@ -416,7 +433,7 @@ agent-skills/
   ```
 - **核心产出**：`./lessons/0001-<slug>.html`（自包含可打印 HTML 课件，内联 SVG 机制图与类比卡片）、`references/glossary.md`、`learning-records/`。
 
-#### 27. curriculum-design (OBE 成果导向与布鲁姆认知模型课程设计系统)
+#### 28. curriculum-design (OBE 成果导向与布鲁姆认知模型课程设计系统)
 - **功能特性**：基于 OBE（Outcome-Based Education）产出导向教育理念与布鲁姆教育目标六层认知分类学（记忆、理解、应用、分析、评价、创造），生成符合高等院校与专业培训标准的教学大纲、教学日历与单课结构化教案。
 - **触发意图**：课程大纲设计、编写教案、教学设计、OBE 教学方案、培训课程规划。
 - **调用方式**：
@@ -425,7 +442,7 @@ agent-skills/
   ```
 - **核心产出**：课程教学目标矩阵（含布鲁姆层级对应）、学时分配表、期末考核评价权重表、分课时标准教案文档。
 
-#### 28. edulab (中高考数学可视化解题实验室)
+#### 29. edulab (中高考数学可视化解题实验室)
 - **功能特性**：面向初高中数学几何与函数题目的专业可视化求解与动态演示工具。支持：
   - **3D 立体几何**：通过 Python SymPy 空间向量自动建系求解，输出 Three.js 交互式 3D 解题页面（可旋转视角、显示垂线投影与法向量）；
   - **2D 函数与解析几何**：输出带参数滑块控制的 2D 交互图表，动态展现参数变化对图像交点、极值点与单调区间的影响。
@@ -440,7 +457,7 @@ agent-skills/
 
 ### 五、知识库与记忆管理 (Knowledge Base & Memory Management)
 
-#### 29. obsidian-kb-builder (Karpathy LLM-Wiki 本地双链 Obsidian 知识库)
+#### 30. obsidian-kb-builder (Karpathy LLM-Wiki 本地双链 Obsidian 知识库)
 - **功能特性**：遵循 Andrej Karpathy LLM-Wiki 架构模式。支持输入本地文件、文档目录或网络 URL，自动化抽取核心实体与关系，生成符合严格 Wiki-Schema 规范的本地 Markdown 双链笔记库（`[[双链]]` 互联），并支持导出结构化图数据供图计算分析。
 - **触发意图**：搭建知识库、构建 Obsidian vault、文档双链化、导出知识图谱。
 - **CLI 调用方式**：
@@ -450,7 +467,7 @@ agent-skills/
   ```
 - **核心产出**：Obsidian Vault 笔记集合（含 YAML Frontmatter、双链与标签）、`graph_data.json` 知识图谱结构数据。
 
-#### 30. pdf2md (基于 OpenDataLoader 的高精度 PDF 转 Markdown 引擎)
+#### 31. pdf2md (基于 OpenDataLoader 的高精度 PDF 转 Markdown 引擎)
 - **功能特性**：基于 OpenDataLoader-PDF 混合解析技术。专为学术论文、技术研报、财务报表等复杂版式 PDF 设计，能够高精度识别 LaTeX 数学公式、复杂跨页表格结构、代码块、双栏排版与内嵌图片，输出极度干净的 Markdown 格式文本。
 - **触发意图**：PDF 转 Markdown、提取 PDF 论文、解析 PDF 表格公式。
 - **CLI 调用方式**：
@@ -459,7 +476,7 @@ agent-skills/
   ```
 - **核心产出**：高精度 `output.md` 文档、提取的插图文件夹 `images/`。
 
-#### 31. claude-remember (多层级 AI Agent 长期记忆审查与归档工具)
+#### 32. claude-remember (多层级 AI Agent 长期记忆审查与归档工具)
 - **功能特性**：规范管理 Agent 的三层记忆架构（Layer 1 云端全局记忆、Layer 2 用户级持久化规范 `~/.claude/MEMORY.md`、Layer 3 项目级日常工作日志 `YYYY-MM-DD.md` 与精炼记忆 `MEMORY.md`）。提供记忆冗余检测、矛盾解决与超过 30 天日志的蒸馏归档能力。
 - **触发意图**：整理记忆、审查记忆文件、记忆去重与归档、更新长期记忆。
 - **调用方式**：
@@ -472,7 +489,7 @@ agent-skills/
 
 ### 六、Agent 运行时与外部集成 (Agent Runtime & Integration)
 
-#### 32. chatgpt-bridge (复用本机登录态驱动 ChatGPT 会话的外部专家桥)
+#### 33. chatgpt-bridge (复用本机登录态驱动 ChatGPT 会话的外部专家桥)
 - **功能特性**：把 ChatGPT 变成**可脚本调用的外部专家**，让 Agent 遇到不确定的技术细节时不再靠猜。两条工作流：(1) 新开对话发送本地无法定论的问题，等待生成结束并取回完整 markdown 答案；(2) 按关键字**语义检索**历史会话，既可导出完整对话，也可在原对话中继续追问。发送走页面 UI —— 官方接口需要页面计算的 proof-of-work / sentinel token，绕过会被拒；读取走 `backend-api`，markdown 与代码块完整，且不受对话 DOM 虚拟化影响。凭证复用本机 Chrome profile 的**临时副本**，不触碰用户真实 profile、不涉及密码、也不需要 OpenAI API key。每次 `ask` 均带 `matchedLastUserMessage` 强校验：把接口返回的「最后一条 user 消息」与本次实际发送的问题做归一化比对，不等即判定读取串轮，绝不误收答案。
 - **触发意图**：`/chatgpt-bridge`、问一下 ChatGPT、帮我问 GPT、复查这个结论、找回之前和 GPT 聊过的 X、继续问那个对话。
 - **CLI 调用方式**：
@@ -495,7 +512,7 @@ agent-skills/
   两个环境前提：必须剔除沙箱注入的 `HTTP_PROXY` / `HTTPS_PROXY` 并设置 `NO_PROXY=127.0.0.1,localhost`，否则 Chrome 会采纳代理导致所有 CDP 请求被隧道兜走；Node 18+ 需以绝对路径调用。
 - **核心产出**：验收判定（`ok: true` **且** `matchedLastUserMessage: true`）、写入 `--out` 的完整 markdown 答案、`conversationId` / `title` / `url`、带 `snippet` 原文片段的语义检索命中列表、`read` 附带导出的 `.md` 文件。传输层排障见 `references/transport.md`，接口说明见 `references/chatgpt-api.md`。
 
-#### 33. workbuddy-context-handoff (桌面运行时基于 hooks 的上下文 handoff 门禁)
+#### 34. workbuddy-context-handoff (桌面运行时基于 hooks 的上下文 handoff 门禁)
 - **功能特性**：为桌面 Agent 运行时（`app.asar` 内的 CodeBuddy Code）配置**基于 hooks 的上下文交接门禁**。上下文用量触及阈值时，`Stop` hook 返回 `{"continue": false, "reason": ...}` 强制模型在回合结束前产出交接文档；新会话启动时由 `SessionStart` hook 注入本项目最新且未被消费的交接文档，无需重复交代上下文即可继续干活。技能交付的是**实测结论而非猜测**：已实现的 14 个 hook 事件、各事件的 matcher 正则语义（`SessionStart` 取 `source`、`PreCompact` 取 `trigger`、`PreToolUse`/`PostToolUse` 取工具名）、transcript 路径与用量口径（只取 `input_tokens`，`cache_read_input_tokens` 是子集不能重复相加）、内置压缩阈值（preMessage 0.5 / warning 0.6 / critical 0.7 / emergency 0.9 —— 意味着实际约 50% 就会自动压缩、原生到不了 80%），以及一个反直觉事实：pre-message 压缩**不受** `autoCompactEnabled` 控制，而由 `session.meta.preMessageCompactPct`（桌面端 Max Mode 开关）或环境变量 `CODEBUDDY_PRE_MESSAGE_COMPACT_PCT` 决定。三个文件置于 `~/.workbuddy/hooks/`，在 `~/.workbuddy/settings.json` 注册。
 - **触发意图**：上下文交接、handoff 交接文档、上下文到 N% 自动生成 handoff、hooks 怎么配、为什么上下文被自动压缩了、transcript 用量口径。
 - **调用方式**：

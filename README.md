@@ -56,6 +56,7 @@ agent-skills/
 |   +-- clean-code/                   # "Clean Code" 17-chapter knowledge system & refactoring guide
 |   +-- design-md-extractor/          # Web visual design-system reverse extractor (DESIGN.md)
 |   +-- github-analyzer/              # Fast 5-dimension GitHub repo deconstruction reports
+|   +-- gitlab-ops/                   # GitLab REST v4 + PAT CLI: issue / MR / branch / commit, convention linting
 |   +-- jira-server-pat-cli/          # Generic Jira Server/Data Center management CLI
 |   +-- llm-aiops/                    # LLM AIOps operations & root-cause-analysis research library
 |   +-- project-workflow/             # Project-context locating & lightweight workflow routing for existing codebases
@@ -115,6 +116,7 @@ Every skill directory follows the same internal contract:
 | **skill-security-check** | Engineering | 11 static security scans (prompt injection, code execution, credential leaks, sensitive paths) | `security-check.js`, skill audit | Node.js, TypeScript |
 | **github-analyzer** | Engineering | Fast 5-dimension GitHub repo analysis (positioning / pain points / architecture / onboarding / highlights) | analyze GitHub project, review this repo | Python / Node.js, curl |
 | **design-md-extractor** | Engineering | Reverse-extract typography / color / spacing specs from the web into DESIGN.md | extract design system, DESIGN.md | Browser / Node.js |
+| **gitlab-ops** | Engineering | GitLab REST v4 + PAT CLI: issue / MR / branch / commit operations, Conventional Commits & branch-name linting, internal-CA & multi-instance support, dry-run + `--yes` risk gating | GitLab issue, create MR, review MR, commit convention, glops | Python 3.11+ stdlib |
 | **jira-server-pat-cli** | Engineering | Generic Jira Server/Data Center REST CLI with PAT local persistence (0600 config reuse), org CAs, metadata discovery & full issue lifecycle | Jira CLI, PAT, JQL, issue management | Python 3 stdlib |
 | **llm-aiops** | Engineering | LLM-for-AIOps research knowledge base: cloud ops, root-cause analysis, log parsing | AIOps, RCA, troubleshooting KB | None |
 | **project-workflow** | Engineering | Locate a codebase's own docs / build / test entry, then route to one verifiable workflow (feature / debug / refactor / project-specific) with explicit unverified-scope reporting | project workflow, where to start in this repo, verification scope | None |
@@ -131,7 +133,7 @@ Every skill directory follows the same internal contract:
 
 ---
 
-## Detailed Guide (33 Skills)
+## Detailed Guide (34 Skills)
 
 ### 1. Content Creation & Self-Media
 
@@ -394,11 +396,26 @@ Every skill directory follows the same internal contract:
 - **Decision rules**: Docs-vs-executable-reality conflicts resolve to the actual execution result, and the divergence is reported rather than silently picked; when a minimal reproduction cannot be established, add observability instead of guessing at a code change; when the blast radius exceeds current verification ability, shrink the change instead of lowering the verification bar.
 - **Output**: A handoff-ready packet: locating conclusion (project root, current baseline, key entries), workflow choice with rationale, verification results (commands, actual outcome, pass/fail), and explicitly declared unverified scope plus blind spots. Related capability is referenced, never duplicated: `agent-coding-style`, `workbuddy-context-handoff`, `clean-code`, `claude-simplify`.
 
+#### 25. gitlab-ops (GitLab REST v4 CLI with Convention Linting)
+- **Features**: A single-entry CLI (`scripts/glops.py`, package under `scripts/glops/`) that turns every GitLab action previously requiring the web UI into a scriptable, self-checking command: issue CRUD and threaded comments, the full merge-request lifecycle (create / diff / approve / comment / merge), branch and commit queries, tag listing and remote file reads, plus **deterministic linting of commit messages and branch names** against the repository's own convention document. Three design commitments are enforced rather than suggested: REST v4 + PAT only (no browser session cookies, which break on 2FA and cannot run in CI), `references/conventions.md` as the single authority for conventions (the linter only judges what is mechanically decidable), and dry-run preview with mandatory `--yes` for irreversible or other-affecting operations. Handles self-hosted instances with internal-CA certificates through an explicit `--ca-bundle` (Python's default context does not read the macOS Keychain, so `curl` succeeding proves nothing) and switches between multiple instances by name or environment variable; `--project` is inferred from `git remote origin`, so inside a repository most commands need no project argument.
+- **Triggers**: GitLab issue, create MR, review MR, merge MR, commit message convention, branch naming, `glops`, GitLab API, PAT, self-hosted GitLab TLS.
+- **Usage**:
+  ```bash
+  python3 <skill>/scripts/glops.py init --url https://gitlab.example.com --set-default
+  glops doctor                                      # config / TLS / token / project reachability
+  glops lint branch-name --title "..." --issue 12 --kind fix
+  glops lint commit -m "feat(qa): ..."              # must pass before git commit
+  glops mr create --title "fix(qa): ..." -d @/tmp/mr-body.md --close-issue 12
+  glops mr merge 12 --squash --yes                  # high risk: --dry-run first
+  ```
+  Risk is graded rather than uniform: creation, comments, field updates, approve and branch creation run directly; merges, deletes and any DELETE require `--yes` and fail hard without it in non-interactive contexts, so "assume the user agreed" is structurally impossible. Labels, assignees and milestones are never inferred — query `glops project labels` and ask. Tokens never reach output, logs or `--json`; `doctor` reports only the token's source.
+- **Output**: Rendered tables by default (long text truncated) or `--json` carrying GitLab's raw objects with official field names, for anything a machine or an agent must reason about. Repository-level `commit-msg` / `pre-push` hooks ship with it and degrade gracefully (warn and allow) when `glops` is not on `PATH`; 31 unit tests cover the convention linter.
+
 ---
 
 ### 4. Cognitive Learning & Education Lab
 
-#### 25. grasp (Ten-Dimension Cognitive Framework x Feynman Accelerated Learning)
+#### 26. grasp (Ten-Dimension Cognitive Framework x Feynman Accelerated Learning)
 - **Features**: Based on the ten-dimension cognitive model (name, category, definition, features, structure, function, operating conditions, history, trends, risks) and the Feynman technique. Seven interactive learning stages (anchoring, exploration, structuring, Feynman output, active recall, cross-domain transfer, review) build deep conceptual understanding.
 - **Triggers**: `/grasp <topic>`, deeply learn a concept, fully understand a technology.
 - **Usage**:
@@ -407,7 +424,7 @@ Every skill directory follows the same internal contract:
   ```
 - **Output**: Ten-dimension concept radar, ASCII concept-architecture relation diagram, active-recall self-test bank.
 
-#### 26. teach-eli5 (Matt Pocock Method Beginner-Friendly Interactive Courseware Engine)
+#### 27. teach-eli5 (Matt Pocock Method Beginner-Friendly Interactive Courseware Engine)
 - **Features**: Fuses Matt Pocock's `teach` methodology (MISSION learning-goal anchoring, ZPD material selection, glossary & learning-record ADR persistence, assets reuse) with ELI5 constraints. Breaks complex topics into self-contained, polished HTML lesson pages that are image-heavy, text-light, and analogy-first.
 - **Triggers**: `/eli5 <topic>`, explain in plain language, make a picture-friendly lesson page.
 - **Usage**:
@@ -416,7 +433,7 @@ Every skill directory follows the same internal contract:
   ```
 - **Output**: `./lessons/0001-<slug>.html` (self-contained printable HTML courseware with inline SVG diagrams & analogy cards), `references/glossary.md`, `learning-records/`.
 
-#### 27. curriculum-design (OBE + Bloom Taxonomy Curriculum Design System)
+#### 28. curriculum-design (OBE + Bloom Taxonomy Curriculum Design System)
 - **Features**: Based on Outcome-Based Education and Bloom's six-level taxonomy (remember, understand, apply, analyze, evaluate, create), generates university- and professional-training-standard syllabi, teaching calendars, and per-lesson structured plans.
 - **Triggers**: curriculum design, lesson planning, OBE teaching plans, training courses.
 - **Usage**:
@@ -425,7 +442,7 @@ Every skill directory follows the same internal contract:
   ```
 - **Output**: Course objective matrix (with Bloom levels), hour allocation tables, final-assessment weighting tables, per-lesson plan documents.
 
-#### 28. edulab (Middle/High-School Math Visual Problem-Solving Lab)
+#### 29. edulab (Middle/High-School Math Visual Problem-Solving Lab)
 - **Features**: Professional visualization and dynamic demonstration for middle/high-school geometry and function problems. Supports:
   - **3D solid geometry**: automatic coordinate-system setup and solving via Python SymPy spatial vectors, outputting Three.js interactive 3D solution pages (rotatable views, perpendicular projections, normal vectors);
   - **2D functions & analytic geometry**: parameter-slider-controlled interactive 2D charts dynamically showing how parameter changes affect intersections, extrema, and monotonic intervals.
@@ -440,7 +457,7 @@ Every skill directory follows the same internal contract:
 
 ### 5. Knowledge Base & Memory Management
 
-#### 29. obsidian-kb-builder (Karpathy LLM-Wiki Local Bidirectional-Link Obsidian KB)
+#### 30. obsidian-kb-builder (Karpathy LLM-Wiki Local Bidirectional-Link Obsidian KB)
 - **Features**: Follows Andrej Karpathy's LLM-Wiki architecture pattern. Accepts local files, document directories, or web URLs; automatically extracts core entities and relations; generates a local Markdown bidirectional-link note library (`[[links]]`) conforming to a strict Wiki-Schema; exports structured graph data for graph analytics.
 - **Triggers**: build a knowledge base, construct an Obsidian vault, document linking, export knowledge graphs.
 - **CLI Usage**:
@@ -450,7 +467,7 @@ Every skill directory follows the same internal contract:
   ```
 - **Output**: Obsidian vault note collection (YAML frontmatter, bidirectional links, tags), `graph_data.json` knowledge-graph data.
 
-#### 30. pdf2md (OpenDataLoader-Based High-Fidelity PDF-to-Markdown Engine)
+#### 31. pdf2md (OpenDataLoader-Based High-Fidelity PDF-to-Markdown Engine)
 - **Features**: Built on OpenDataLoader-PDF hybrid parsing. Designed for complex-layout PDFs — academic papers, technical reports, financial statements — with high-precision recognition of LaTeX formulas, complex cross-page tables, code blocks, two-column layouts, and embedded images, outputting extremely clean Markdown.
 - **Triggers**: PDF to Markdown, extract papers, parse PDF tables & formulas.
 - **CLI Usage**:
@@ -459,7 +476,7 @@ Every skill directory follows the same internal contract:
   ```
 - **Output**: High-fidelity `output.md`, extracted illustration folder `images/`.
 
-#### 31. claude-remember (Multi-Layer Agent Long-Term Memory Review & Archiving)
+#### 32. claude-remember (Multi-Layer Agent Long-Term Memory Review & Archiving)
 - **Features**: Manages the agent's three-layer memory architecture (Layer 1 cloud global memory, Layer 2 user-level persistent rules in `~/.claude/MEMORY.md`, Layer 3 project-level daily logs `YYYY-MM-DD.md` and distilled `MEMORY.md`). Provides memory redundancy detection, conflict resolution, and distillation/archiving of logs older than 30 days.
 - **Triggers**: organize memory, review memory files, dedupe & archive memory, update long-term memory.
 - **Usage**:
@@ -472,7 +489,7 @@ Every skill directory follows the same internal contract:
 
 ### 6. Agent Runtime & Integration
 
-#### 32. chatgpt-bridge (Bridge the Agent to the User's Logged-In ChatGPT Session)
+#### 33. chatgpt-bridge (Bridge the Agent to the User's Logged-In ChatGPT Session)
 - **Features**: Turns ChatGPT into a **scriptable external expert** so the agent stops guessing on uncertain technical details. Two workflows: (1) open a fresh conversation, send a question the agent cannot resolve locally, wait for generation to finish, and retrieve the complete markdown answer; (2) semantically locate a historical conversation by keyword and either export the full transcript or continue the discussion inside it. Sending is driven through the page UI, because the official endpoint requires a page-computed proof-of-work / sentinel token and any bypass attempt is rejected; reading goes through `backend-api`, so markdown and code blocks stay intact and are immune to conversation-DOM virtualization. Credentials are reused from a **scratch copy** of the local Chrome profile — the user's live profile is never touched, no password is involved, and no OpenAI API key is required. Every `ask` result carries a `matchedLastUserMessage` strong check that normalizes and compares the API's "last user message" against the question actually sent, so an answer belonging to a different turn is never accepted.
 - **Triggers**: `/chatgpt-bridge`, ask ChatGPT, get a second opinion from GPT, re-check this conclusion, find the chat where we discussed X, continue that conversation.
 - **CLI Usage**:
@@ -495,7 +512,7 @@ Every skill directory follows the same internal contract:
   Two environment notes: the sandbox-injected `HTTP_PROXY` / `HTTPS_PROXY` variables must be stripped (and `NO_PROXY=127.0.0.1,localhost` set) or Chrome adopts them and every CDP request tunnels out; and Node 18+ must be invoked by absolute path.
 - **Output**: An acceptance verdict (`ok: true` **and** `matchedLastUserMessage: true`), the complete markdown answer written to `--out`, `conversationId` / `title` / `url`, semantic search hits with source `snippet` for human confirmation, and a `.md` export alongside `read` output. Full transport troubleshooting lives in `references/transport.md`; endpoint notes in `references/chatgpt-api.md`.
 
-#### 33. workbuddy-context-handoff (Hook-Based Context Handoff Gate for the Desktop Runtime)
+#### 34. workbuddy-context-handoff (Hook-Based Context Handoff Gate for the Desktop Runtime)
 - **Features**: Configures a **hook-based context handoff gate** for the desktop agent runtime (CodeBuddy Code inside `app.asar`). When context usage crosses a configured threshold, the `Stop` hook returns `{"continue": false, "reason": ...}` to force the model to produce a handoff document before the turn ends; the `SessionStart` hook then injects the project's latest unconsumed handoff into the new session, so work resumes without re-explaining context. The skill ships **measured runtime facts instead of guesses**: the 14 implemented hook events, regex matcher semantics per event (`SessionStart` -> `source`, `PreCompact` -> `trigger`, `PreToolUse`/`PostToolUse` -> tool name), transcript path and token accounting (`input_tokens` only — `cache_read_input_tokens` is a subset and must not be added again), the built-in compaction thresholds (pre-message 0.5 / warning 0.6 / critical 0.7 / emergency 0.9, meaning auto-compaction realistically fires near 50% and never reaches 80% natively), and the non-obvious fact that pre-message compaction is **not** governed by `autoCompactEnabled` but by `session.meta.preMessageCompactPct` (toggled by Max Mode) or the `CODEBUDDY_PRE_MESSAGE_COMPACT_PCT` environment variable. Three files land in `~/.workbuddy/hooks/` and register in `~/.workbuddy/settings.json`.
 - **Triggers**: context handoff, /handoff, auto-compact at N%, hooks configuration, transcript usage accounting, "why did my context compact automatically".
 - **Usage**:
