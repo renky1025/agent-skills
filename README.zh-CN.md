@@ -75,7 +75,6 @@ agent-skills/
 |   +-- pdf2md/                       # 高精度学术与工业 PDF 转 Markdown 引擎
 |
 +-- [Agent 运行时与外部集成]
-    +-- chatgpt-bridge/               # 复用本机登录态驱动 ChatGPT 会话的外部专家桥
     +-- workbuddy-context-handoff/    # 桌面运行时基于 hooks 的上下文 handoff 门禁
 ```
 
@@ -128,12 +127,11 @@ agent-skills/
 | **obsidian-kb-builder** | 知识 | Karpathy LLM-Wiki 模式构建本地双链图谱，支持图数据导出 | 知识库构建, Obsidian 双链, 知识图谱 | Python |
 | **pdf2md** | 知识 | 基于 OpenDataLoader 的高保真 PDF 解析（支持公式、复杂跨页表格） | `pdf2md.py`, pdf 转 markdown, 论文提取 | Python, opendataloader-pdf |
 | **claude-remember** | 知识 | Layer 1/2/3 记忆系统审查、提炼与去重归档工具 | 整理记忆, 记忆归档, 更新长期记忆 | 无 |
-| **chatgpt-bridge** | 运行时 | 复用本机已登录的 ChatGPT 会话（CDP 驱动）：新开对话问不确定的问题、语义检索历史会话、原地继续追问 | `/chatgpt-bridge`, 问一下 ChatGPT, 复查这个结论, 找回之前聊过的 X | Python 3, Node.js 18+, Chrome (CDP) |
 | **workbuddy-context-handoff** | 运行时 | 基于 hooks 的上下文 handoff 门禁：达阈值强制产出交接文档，新会话自动注入续接 | 上下文交接, handoff, 自动压缩阈值, hooks 配置 | Node.js, 桌面运行时 hooks |
 
 ---
 
-## 34 个技能详细功能与使用指南
+## 33 个技能详细功能与使用指南
 
 ### 一、深度写作与自媒体矩阵 (Content Creation & Media)
 
@@ -490,30 +488,7 @@ agent-skills/
 
 ### 六、Agent 运行时与外部集成 (Agent Runtime & Integration)
 
-#### 33. chatgpt-bridge (复用本机登录态驱动 ChatGPT 会话的外部专家桥)
-- **功能特性**：把 ChatGPT 变成**可脚本调用的外部专家**，让 Agent 遇到不确定的技术细节时不再靠猜。两条工作流：(1) 新开对话发送本地无法定论的问题，等待生成结束并取回完整 markdown 答案；(2) 按关键字**语义检索**历史会话，既可导出完整对话，也可在原对话中继续追问。发送走页面 UI —— 官方接口需要页面计算的 proof-of-work / sentinel token，绕过会被拒；读取走 `backend-api`，markdown 与代码块完整，且不受对话 DOM 虚拟化影响。凭证复用本机 Chrome profile 的**临时副本**，不触碰用户真实 profile、不涉及密码、也不需要 OpenAI API key。每次 `ask` 均带 `matchedLastUserMessage` 强校验：把接口返回的「最后一条 user 消息」与本次实际发送的问题做归一化比对，不等即判定读取串轮，绝不误收答案。
-- **触发意图**：`/chatgpt-bridge`、问一下 ChatGPT、帮我问 GPT、复查这个结论、找回之前和 GPT 聊过的 X、继续问那个对话。
-- **CLI 调用方式**：
-  ```bash
-  # 1. 基于 Chrome profile 临时副本起桥
-  python3 chatgpt-bridge/scripts/bridge.py up --proxy http://127.0.0.1:7890   # 无需代理用 --proxy none
-  node chatgpt-bridge/scripts/chatgpt.mjs status                              # loggedIn: true 才可继续
-
-  # 2. 新开对话提问；长回答务必用 --out 落盘，避免命令行输出被截断
-  node chatgpt-bridge/scripts/chatgpt.mjs ask "<问题>" --new --out /tmp/ans.json
-
-  # 3. 或先定位历史会话，再原地追问
-  node chatgpt-bridge/scripts/chatgpt.mjs search "<关键字>" --limit 5 --out /tmp/s.json
-  node chatgpt-bridge/scripts/chatgpt.mjs read <conversationId> --out /tmp/c.json   # 同时生成 /tmp/c.md
-  node chatgpt-bridge/scripts/chatgpt.mjs ask "<追问>" --in <conversationId> --out /tmp/f.json
-
-  # 4. 必须收尾：临时 profile 内含有效 session cookie
-  python3 chatgpt-bridge/scripts/bridge.py down
-  ```
-  两个环境前提：必须剔除沙箱注入的 `HTTP_PROXY` / `HTTPS_PROXY` 并设置 `NO_PROXY=127.0.0.1,localhost`，否则 Chrome 会采纳代理导致所有 CDP 请求被隧道兜走；Node 18+ 需以绝对路径调用。
-- **核心产出**：验收判定（`ok: true` **且** `matchedLastUserMessage: true`）、写入 `--out` 的完整 markdown 答案、`conversationId` / `title` / `url`、带 `snippet` 原文片段的语义检索命中列表、`read` 附带导出的 `.md` 文件。传输层排障见 `references/transport.md`，接口说明见 `references/chatgpt-api.md`。
-
-#### 34. workbuddy-context-handoff (桌面运行时基于 hooks 的上下文 handoff 门禁)
+#### 33. workbuddy-context-handoff (桌面运行时基于 hooks 的上下文 handoff 门禁)
 - **功能特性**：为桌面 Agent 运行时（`app.asar` 内的 CodeBuddy Code）配置**基于 hooks 的上下文交接门禁**。上下文用量触及阈值时，`Stop` hook 返回 `{"continue": false, "reason": ...}` 强制模型在回合结束前产出交接文档；新会话启动时由 `SessionStart` hook 注入本项目最新且未被消费的交接文档，无需重复交代上下文即可继续干活。技能交付的是**实测结论而非猜测**：已实现的 14 个 hook 事件、各事件的 matcher 正则语义（`SessionStart` 取 `source`、`PreCompact` 取 `trigger`、`PreToolUse`/`PostToolUse` 取工具名）、transcript 路径与用量口径（只取 `input_tokens`，`cache_read_input_tokens` 是子集不能重复相加）、内置压缩阈值（preMessage 0.5 / warning 0.6 / critical 0.7 / emergency 0.9 —— 意味着实际约 50% 就会自动压缩、原生到不了 80%），以及一个反直觉事实：pre-message 压缩**不受** `autoCompactEnabled` 控制，而由 `session.meta.preMessageCompactPct`（桌面端 Max Mode 开关）或环境变量 `CODEBUDDY_PRE_MESSAGE_COMPACT_PCT` 决定。三个文件置于 `~/.workbuddy/hooks/`，在 `~/.workbuddy/settings.json` 注册。
 - **触发意图**：上下文交接、handoff 交接文档、上下文到 N% 自动生成 handoff、hooks 怎么配、为什么上下文被自动压缩了、transcript 用量口径。
 - **调用方式**：

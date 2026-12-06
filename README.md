@@ -75,7 +75,6 @@ agent-skills/
 |   +-- pdf2md/                       # High-fidelity academic & industrial PDF-to-Markdown engine
 |
 +-- [Agent Runtime & Integration]
-    +-- chatgpt-bridge/               # Bridge to the user's logged-in ChatGPT session over CDP
     +-- workbuddy-context-handoff/    # Hook-based context handoff gate for the desktop runtime
 ```
 
@@ -128,12 +127,11 @@ Every skill directory follows the same internal contract:
 | **obsidian-kb-builder** | Knowledge | Karpathy LLM-Wiki bidirectional-link vaults with graph-data export | knowledge base, Obsidian links | Python |
 | **pdf2md** | Knowledge | OpenDataLoader-powered high-fidelity PDF parsing (formulas, cross-page tables) | `pdf2md.py`, pdf to markdown | Python, opendataloader-pdf |
 | **claude-remember** | Knowledge | Layer 1/2/3 memory system review, distillation & dedup archiving | organize memory, archive memory | None |
-| **chatgpt-bridge** | Runtime | Drive the user's logged-in ChatGPT session over CDP: ask uncertain questions in a fresh chat, semantically search past conversations, follow up in place | `/chatgpt-bridge`, ask ChatGPT, get a second opinion, find my earlier GPT chat | Python 3, Node.js 18+, Chrome (CDP) |
 | **workbuddy-context-handoff** | Runtime | Hook-based context handoff gate: force a handoff document at a usage threshold, auto-inject it into the next session | context handoff, auto-compact threshold, hooks config | Node.js, desktop runtime hooks |
 
 ---
 
-## Detailed Guide (34 Skills)
+## Detailed Guide (33 Skills)
 
 ### 1. Content Creation & Self-Media
 
@@ -490,30 +488,7 @@ Every skill directory follows the same internal contract:
 
 ### 6. Agent Runtime & Integration
 
-#### 33. chatgpt-bridge (Bridge the Agent to the User's Logged-In ChatGPT Session)
-- **Features**: Turns ChatGPT into a **scriptable external expert** so the agent stops guessing on uncertain technical details. Two workflows: (1) open a fresh conversation, send a question the agent cannot resolve locally, wait for generation to finish, and retrieve the complete markdown answer; (2) semantically locate a historical conversation by keyword and either export the full transcript or continue the discussion inside it. Sending is driven through the page UI, because the official endpoint requires a page-computed proof-of-work / sentinel token and any bypass attempt is rejected; reading goes through `backend-api`, so markdown and code blocks stay intact and are immune to conversation-DOM virtualization. Credentials are reused from a **scratch copy** of the local Chrome profile — the user's live profile is never touched, no password is involved, and no OpenAI API key is required. Every `ask` result carries a `matchedLastUserMessage` strong check that normalizes and compares the API's "last user message" against the question actually sent, so an answer belonging to a different turn is never accepted.
-- **Triggers**: `/chatgpt-bridge`, ask ChatGPT, get a second opinion from GPT, re-check this conclusion, find the chat where we discussed X, continue that conversation.
-- **CLI Usage**:
-  ```bash
-  # 1. Bring the bridge up against a scratch copy of the local Chrome profile
-  python3 chatgpt-bridge/scripts/bridge.py up --proxy http://127.0.0.1:7890   # use --proxy none if unneeded
-  node chatgpt-bridge/scripts/chatgpt.mjs status                              # proceed only when loggedIn: true
-
-  # 2. Ask in a new conversation; long answers must be written with --out
-  node chatgpt-bridge/scripts/chatgpt.mjs ask "<question>" --new --out /tmp/ans.json
-
-  # 3. Or locate history and follow up in place
-  node chatgpt-bridge/scripts/chatgpt.mjs search "<keywords>" --limit 5 --out /tmp/s.json
-  node chatgpt-bridge/scripts/chatgpt.mjs read <conversationId> --out /tmp/c.json   # also emits /tmp/c.md
-  node chatgpt-bridge/scripts/chatgpt.mjs ask "<follow-up>" --in <conversationId> --out /tmp/f.json
-
-  # 4. Mandatory teardown: the scratch profile holds live session cookies
-  python3 chatgpt-bridge/scripts/bridge.py down
-  ```
-  Two environment notes: the sandbox-injected `HTTP_PROXY` / `HTTPS_PROXY` variables must be stripped (and `NO_PROXY=127.0.0.1,localhost` set) or Chrome adopts them and every CDP request tunnels out; and Node 18+ must be invoked by absolute path.
-- **Output**: An acceptance verdict (`ok: true` **and** `matchedLastUserMessage: true`), the complete markdown answer written to `--out`, `conversationId` / `title` / `url`, semantic search hits with source `snippet` for human confirmation, and a `.md` export alongside `read` output. Full transport troubleshooting lives in `references/transport.md`; endpoint notes in `references/chatgpt-api.md`.
-
-#### 34. workbuddy-context-handoff (Hook-Based Context Handoff Gate for the Desktop Runtime)
+#### 33. workbuddy-context-handoff (Hook-Based Context Handoff Gate for the Desktop Runtime)
 - **Features**: Configures a **hook-based context handoff gate** for the desktop agent runtime (CodeBuddy Code inside `app.asar`). When context usage crosses a configured threshold, the `Stop` hook returns `{"continue": false, "reason": ...}` to force the model to produce a handoff document before the turn ends; the `SessionStart` hook then injects the project's latest unconsumed handoff into the new session, so work resumes without re-explaining context. The skill ships **measured runtime facts instead of guesses**: the 14 implemented hook events, regex matcher semantics per event (`SessionStart` -> `source`, `PreCompact` -> `trigger`, `PreToolUse`/`PostToolUse` -> tool name), transcript path and token accounting (`input_tokens` only — `cache_read_input_tokens` is a subset and must not be added again), the built-in compaction thresholds (pre-message 0.5 / warning 0.6 / critical 0.7 / emergency 0.9, meaning auto-compaction realistically fires near 50% and never reaches 80% natively), and the non-obvious fact that pre-message compaction is **not** governed by `autoCompactEnabled` but by `session.meta.preMessageCompactPct` (toggled by Max Mode) or the `CODEBUDDY_PRE_MESSAGE_COMPACT_PCT` environment variable. Three files land in `~/.workbuddy/hooks/` and register in `~/.workbuddy/settings.json`.
 - **Triggers**: context handoff, /handoff, auto-compact at N%, hooks configuration, transcript usage accounting, "why did my context compact automatically".
 - **Usage**:
