@@ -13,7 +13,7 @@
 ## 核心设计与工程原则
 
 1. **契约化上下文传递 (Contract-Based Context Passing)**：每个 Skill 均定义明确的输入边界、产出契约（Outcome Contract）与完成标准（Done When），拒绝模糊盲注，确保多 Agent 协作时状态确定。
-2. **渐进式披露 (Progressive Disclosure)**：信息分层供给，Agent 只为当前需要的那一层付出上下文成本。`AGENTS.md` 为 Layer 0（常驻，说明"这个仓库怎么工作"）；frontmatter 的 `name` + `description` 为 Layer 1（仅用于判断是否匹配）；`SKILL.md` 为 Layer 2（规定任务方法，是**工作协议而非知识库**，上限 200 行）；`references/` 与 `examples/` 为 Layer 3（领域知识与实战案例，每条都必须写明"何时才读"）；`scripts/` 为 Layer 4（确定性执行）。把知识库塞进 `SKILL.md` 属于缺陷，不是特性。
+2. **渐进式披露 (Progressive Disclosure)**：信息分层供给，Agent 只为当前需要的那一层付出上下文成本。`docs/development-notes.md` 为按需查阅的仓库编写参考；frontmatter 的 `name` + `description` 为 Layer 1（仅用于判断是否匹配）；`SKILL.md` 为 Layer 2（规定任务方法，是**工作协议而非知识库**，上限 200 行）；`references/` 与 `examples/` 为 Layer 3（领域知识与实战案例，每条都必须写明"何时才读"）；`scripts/` 为 Layer 4（确定性执行）。把知识库塞进 `SKILL.md` 属于缺陷，不是特性。
 3. **纯净规范与跨平台安全 (Zero-Garble & Pure ASCII Guarantee)**：文档与生成管道严守纯 ASCII 字符结构规范，杜绝特殊制表符引发的字符编码异常（`U+FFFD` / 乱码）。由校验器强制执行，而非依赖人工约定。
 4. **单一真源与分层复用 (Single Source of Truth)**：通用能力（如 `de-ai-writing` 反 AI 腔调算法）沉淀为唯一真源，上层业务 Skill 引用而非重复硬编码。
 5. **渐进式降级 (Graceful Degradation)**：依赖外部可选插件或环境服务的技能，均提供完善的本地替代路径与确定性回退方案。
@@ -27,7 +27,7 @@
 agent-skills/
 +-- README.md                         # 权威架构与使用指南
 +-- README.zh-CN.md                   # 中文版架构与使用指南
-+-- AGENTS.md                         # 仓库作业手册与 Skill 编写契约（常驻）
++-- docs/development-notes.md         # 按需查阅的仓库编写参考
 +-- LICENSE                           # 开源许可证
 +-- scripts/
 |   +-- validate_skills.py            # 确定性契约校验器（frontmatter / 章节 / 链接 / 编码）
@@ -580,7 +580,7 @@ pip install faster-whisper moviepy pyyaml requests
 
 ## 技能开发规范与贡献指南
 
-我们欢迎社区贡献新的生产级 Agent Skill。规范以 **[`AGENTS.md`](AGENTS.md)** 为准 —— 编写或评审技能前请先通读，它才是始终同步的权威契约；本节只是索引，不能替代它。
+我们欢迎社区贡献新的生产级 Agent Skill。仓库特有说明可按需查阅[编写参考](docs/development-notes.md)，实际检查项以 `scripts/validate_skills.py` 为准。
 
 提交 PR 前请确保：
 

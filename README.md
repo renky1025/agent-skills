@@ -13,7 +13,7 @@ A production-grade, open-source collection of Agent Skills for next-generation a
 ## Core Design & Engineering Principles
 
 1. **Contract-Based Context Passing**: Every skill defines explicit input boundaries, an Outcome Contract, and a Done-When standard. No vague blind injection — state stays deterministic in multi-agent collaboration.
-2. **Progressive Disclosure**: Information is layered so an agent pays only for what it needs. `AGENTS.md` is Layer 0 (always resident, how the repository works); the frontmatter `name` + `description` is Layer 1 (discovery only); `SKILL.md` is Layer 2 (the method, and a *protocol*, never a knowledge base, capped at 200 lines); `references/` and `examples/` are Layer 3 (domain knowledge and worked cases, each entry carrying an explicit load condition); `scripts/` is Layer 4 (deterministic execution). A `SKILL.md` that inlines a knowledge base is a defect, not a feature.
+2. **Progressive Disclosure**: Information is layered so an agent pays only for what it needs. `docs/development-notes.md` is optional repository authoring reference; the frontmatter `name` + `description` is Layer 1 (discovery only); `SKILL.md` is Layer 2 (the method, and a *protocol*, never a knowledge base, capped at 200 lines); `references/` and `examples/` are Layer 3 (domain knowledge and worked cases, each entry carrying an explicit load condition); `scripts/` is Layer 4 (deterministic execution). A `SKILL.md` that inlines a knowledge base is a defect, not a feature.
 3. **Zero-Garble & Pure ASCII Guarantee**: Documents and generation pipelines strictly follow an ASCII-safe structure to eliminate encoding corruption (`U+FFFD` / mojibake) caused by decorative Unicode characters. Enforced by the validator, not by convention.
 4. **Single Source of Truth**: Generic capabilities (e.g., the `de-ai-writing` anti-AI-tone algorithm) are centralized as the single source of truth; upper-layer skills reference them instead of duplicating logic.
 5. **Graceful Degradation**: Skills that depend on optional plugins or external services always ship with local fallback paths and deterministic degradation strategies.
@@ -27,7 +27,7 @@ A production-grade, open-source collection of Agent Skills for next-generation a
 agent-skills/
 +-- README.md                         # Authoritative architecture & usage guide (EN)
 +-- README.zh-CN.md                   # Architecture & usage guide (Chinese)
-+-- AGENTS.md                         # Repository operating manual & skill authoring contract (always resident)
++-- docs/development-notes.md         # Optional repository authoring reference
 +-- LICENSE                           # Open-source license
 +-- scripts/
 |   +-- validate_skills.py            # Deterministic contract validator (frontmatter, sections, links, encoding)
@@ -580,7 +580,7 @@ pip install faster-whisper moviepy pyyaml requests
 
 ## Skill Development Standards & Contribution Guide
 
-Community contributions of new production-grade Agent Skills are welcome. The normative, always-current contract lives in **[`AGENTS.md`](AGENTS.md)** — read it before authoring or reviewing a skill. The summary below is a pointer, not a substitute.
+Community contributions of new production-grade Agent Skills are welcome. Consult [the authoring reference](docs/development-notes.md) for repository-specific details as needed; `scripts/validate_skills.py` defines the executable checks.
 
 Before submitting a PR:
 

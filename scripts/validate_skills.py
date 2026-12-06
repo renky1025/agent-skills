@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic validator for the agent-skills repository.
 
-Enforces the contract defined in AGENTS.md. Stdlib only. No network, no writes.
+Enforces the contract defined in docs/development-notes.md. Stdlib only. No network, no writes.
 
 Usage:
     python3 scripts/validate_skills.py              # validate every skill
@@ -173,7 +173,7 @@ def check_frontmatter(skill: str, fields: dict[str, str], report: Report) -> Non
             report.error(
                 skill,
                 f"frontmatter key '{key}' is not allowed "
-                f"(see AGENTS.md section 4.1); fold its content into `description`",
+                f"(see docs/development-notes.md section 4.1); fold its content into `description`",
             )
 
     name = fields.get("name", "")
@@ -220,7 +220,7 @@ def check_sections(skill: str, body: str, report: Report) -> None:
     known = set(REQUIRED_SECTIONS) | OPTIONAL_SECTIONS
     for section in found:
         if section not in known:
-            report.warn(skill, f"unexpected section '## {section}' (not in the AGENTS.md contract)")
+            report.warn(skill, f"unexpected section '## {section}' (not in the docs/development-notes.md contract)")
 
 
 def check_length(skill: str, text: str, report: Report) -> None:
