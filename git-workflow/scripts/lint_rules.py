@@ -5,9 +5,9 @@
 不强制。完整规范见 references/conventions.md。
 
 同一份逻辑同时服务三个调用方，避免口径漂移：
-  - AI 自查（glops commit check / glops branch check）
-  - git hook（scripts/hooks/commit-msg）
-  - CI 校验（glops commit check --range origin/main..HEAD）
+  - AI 自查（git-lint commit / git-lint branch）
+  - git hook（scripts/hooks/commit-msg、pre-push）
+  - CI 校验（git-lint commit --range origin/main..HEAD）
 """
 
 from __future__ import annotations

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# pre-push hook：校验将要推送的分支名是否符合规范。
+# 安装：cp 到 <repo>/.git/hooks/pre-push && chmod +x
+# 临时放行：git push --no-verify
+set -euo pipefail
+
+GIT_LINT="${GIT_LINT:-$(command -v git-lint || true)}"
+
+if [ -z "$GIT_LINT" ] || [ ! -f "$GIT_LINT" ]; then
+  echo "pre-push: 未找到 git-lint（请装到 PATH 或设 GIT_LINT），跳过校验" >&2
+  exit 0
+fi
+
+status=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+  branch="${remote_ref#refs/heads/}"
+  if ! python3 "$GIT_LINT" branch "$branch"; then
+    status=1
+  fi
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "推送被拒绝：分支名不符合规范。" >&2
+  echo "改名：git branch -m <type>/<slug>；确需强推请用 --no-verify。" >&2
+fi
+exit "$status"

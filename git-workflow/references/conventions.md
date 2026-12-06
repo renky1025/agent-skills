@@ -1,6 +1,6 @@
 # 提交与协作规范（唯一权威）
 
-本文件是 commit / branch / MR / issue 的规范来源。`glops lint` 的机器校验只覆盖
+本文件是 commit / branch / MR / issue 的规范来源。`git-lint` 的机器校验只覆盖
 能判定的子集；本文件里标注「约定」的条目靠人与 AI 自觉遵守。
 
 **最高优先级规则**：如果目标仓库已有稳定历史风格，先采样再对齐。
@@ -90,7 +90,7 @@ fix(qa): 修正并行门禁的基线候选顺序
 Refs #37
 ```
 
-反例（会被 `glops lint` 拒绝）：
+反例（会被 `git-lint` 拒绝）：
 
 ```
 修复了一些问题。                          # 无 type
@@ -122,9 +122,9 @@ fix: 修正判据
 - 生成命令（不要手敲）：
 
 ```bash
-glops lint branch-name --title "修正 restart 竞态" --issue 12 --kind fix
+git-lint branch-name --title "修正 restart 竞态" --issue 12 --kind fix
 # -> fix/12
-glops lint branch-name --title "Fix restart race" --issue 12 --kind fix
+git-lint branch-name --title "Fix restart race" --issue 12 --kind fix
 # -> fix/12-fix-restart-race
 ```
 
@@ -135,7 +135,7 @@ glops lint branch-name --title "Fix restart race" --issue 12 --kind fix
 
 ---
 
-## 3. Merge Request
+## 3. Merge Request / Pull Request
 
 - **标题**：与 commit 规范同构，优先用 `type(scope): 摘要`；单提交 MR 可直接用该
   commit 的 header。
@@ -169,7 +169,7 @@ Closes #12
 
 ## 4. Issue
 
-- **标题**：一句话说清现象或目标，不带编号前缀（编号由 GitLab 给）。
+- **标题**：一句话说清现象或目标，不带编号前缀（编号由宿主分配）。
 - **正文模板**：
 
 ```
@@ -191,7 +191,7 @@ Closes #12
 （版本 / commit / 平台，涉及数值时说清架构与 preset）
 ```
 
-- **label 不要臆造**：先 `glops project labels` 查现有集合，再选最近的，
+- **label 不要臆造**：先看仓库现有 label 集合（`gh label list` / `glab label list`），再选最近的，
   没有合适的就问人要不要新建。
 - 修 bug 时优先「先有 issue，再有分支」：分支名带 iid，commit footer 写 `Closes #N`，
   MR 里 `--close-issue N`，形成闭环。
@@ -200,7 +200,7 @@ Closes #12
 
 ## 5. 机器校验的边界
 
-`glops lint` 只判定这些（能给出确定结论的部分）：
+`git-lint` 只判定这些（能给出确定结论的部分）：
 
 - header 结构、type 集合、scope 字符集、subject 结尾与长度
 - body 前是否空行

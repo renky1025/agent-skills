@@ -56,7 +56,7 @@ agent-skills/
 |   +-- clean-code/                   # "Clean Code" 17-chapter knowledge system & refactoring guide
 |   +-- design-md-extractor/          # Web visual design-system reverse extractor (DESIGN.md)
 |   +-- github-analyzer/              # Fast 5-dimension GitHub repo deconstruction reports
-|   +-- gitlab-ops/                   # GitLab REST v4 + PAT CLI: issue / MR / branch / commit, convention linting
+|   +-- git-workflow/                 # Host-agnostic git collaboration: deterministic linting + gh/glab routing
 |   +-- jira-server-pat-cli/          # Generic Jira Server/Data Center management CLI
 |   +-- llm-aiops/                    # LLM AIOps operations & root-cause-analysis research library
 |   +-- project-workflow/             # Project-context locating & lightweight workflow routing for existing codebases
@@ -116,7 +116,7 @@ Every skill directory follows the same internal contract:
 | **skill-security-check** | Engineering | 11 static security scans (prompt injection, code execution, credential leaks, sensitive paths) | `security-check.js`, skill audit | Node.js, TypeScript |
 | **github-analyzer** | Engineering | Fast 5-dimension GitHub repo analysis (positioning / pain points / architecture / onboarding / highlights) | analyze GitHub project, review this repo | Python / Node.js, curl |
 | **design-md-extractor** | Engineering | Reverse-extract typography / color / spacing specs from the web into DESIGN.md | extract design system, DESIGN.md | Browser / Node.js |
-| **gitlab-ops** | Engineering | GitLab REST v4 + PAT CLI: issue / MR / branch / commit operations, Conventional Commits & branch-name linting, internal-CA & multi-instance support, dry-run + `--yes` risk gating | GitLab issue, create MR, review MR, commit convention, glops | Python 3.11+ stdlib |
+| **git-workflow** | Engineering | Host-agnostic git collaboration: deterministic commit/branch linting (local, offline, hook- and CI-safe), host routing across git / gh / glab, internal-CA and multi-account handling, tiered risk gating | conventional commits, branch naming, create PR, review MR, commit-msg hook, TLS verify failed | Python 3.11+ stdlib, `gh` or `glab` (optional) |
 | **jira-server-pat-cli** | Engineering | Generic Jira Server/Data Center REST CLI with PAT local persistence (0600 config reuse), org CAs, metadata discovery & full issue lifecycle | Jira CLI, PAT, JQL, issue management | Python 3 stdlib |
 | **llm-aiops** | Engineering | LLM-for-AIOps research knowledge base: cloud ops, root-cause analysis, log parsing | AIOps, RCA, troubleshooting KB | None |
 | **project-workflow** | Engineering | Locate a codebase's own docs / build / test entry, then route to one verifiable workflow (feature / debug / refactor / project-specific) with explicit unverified-scope reporting | project workflow, where to start in this repo, verification scope | None |
@@ -396,23 +396,24 @@ Every skill directory follows the same internal contract:
 - **Decision rules**: Docs-vs-executable-reality conflicts resolve to the actual execution result, and the divergence is reported rather than silently picked; when a minimal reproduction cannot be established, add observability instead of guessing at a code change; when the blast radius exceeds current verification ability, shrink the change instead of lowering the verification bar.
 - **Output**: A handoff-ready packet: locating conclusion (project root, current baseline, key entries), workflow choice with rationale, verification results (commands, actual outcome, pass/fail), and explicitly declared unverified scope plus blind spots. Related capability is referenced, never duplicated: `agent-coding-style`, `workbuddy-context-handoff`, `clean-code`, `claude-simplify`.
 
-#### 25. gitlab-ops (GitLab REST v4 CLI with Convention Linting)
-- **Features**: A single-entry CLI (`scripts/glops.py`, package under `scripts/glops/`) that turns every GitLab action previously requiring the web UI into a scriptable, self-checking command: issue CRUD and threaded comments, the full merge-request lifecycle (create / diff / approve / comment / merge), branch and commit queries, tag listing and remote file reads, plus **deterministic linting of commit messages and branch names** against the repository's own convention document. Three design commitments are enforced rather than suggested: REST v4 + PAT only (no browser session cookies, which break on 2FA and cannot run in CI), `references/conventions.md` as the single authority for conventions (the linter only judges what is mechanically decidable), and dry-run preview with mandatory `--yes` for irreversible or other-affecting operations. Handles self-hosted instances with internal-CA certificates through an explicit `--ca-bundle` (Python's default context does not read the macOS Keychain, so `curl` succeeding proves nothing) and switches between multiple instances by name or environment variable; `--project` is inferred from `git remote origin`, so inside a repository most commands need no project argument.
-- **Triggers**: GitLab issue, create MR, review MR, merge MR, commit message convention, branch naming, `glops`, GitLab API, PAT, self-hosted GitLab TLS.
+#### 25. git-workflow (Host-Agnostic Git Collaboration Workflow with Deterministic Linting)
+- **Features**: A host-agnostic git collaboration skill that does exactly three things and refuses to do a fourth. First, **deterministic convention linting**: `scripts/git_lint.py` (with rules in `scripts/lint_rules.py`) judges commit messages and branch names with a definite verdict, entirely locally -- no network, no config, no third-party packages, so it runs unchanged in git hooks and CI. Second, **host routing**: the same action mapped to `gh`, `glab`, or git-native push options depending on whether origin is github.com / GHES, a GitLab instance, or a self-hosted host without `glab` -- including authentication, multi-account and multi-instance selection, and the internal-CA path (`git config http.sslCAInfo`, since `curl` reading the macOS Keychain proves nothing about Python or Go clients). Third, **layered diagnosis**: unreachable / unauthenticated / unauthorised / blocked-by-policy are separated because their symptoms look alike and their fixes do not. Deliberately not done: it does not wrap native git (commit, rebase, conflict resolution stay with git), and it does not reimplement a host REST client -- a previous self-built GitLab client was deleted rather than kept alongside `glab`, on the principle that duplicating a mature capability only maintains two sets of bugs.
+- **Triggers**: conventional commits, branch naming, commit message convention, create pull request, review MR, commit-msg hook, TLS certificate verify failed, push rejected, multi-account git host.
 - **Usage**:
   ```bash
-  python3 <skill>/scripts/glops.py init --url https://gitlab.example.com --set-default
-  glops doctor                                      # config / TLS / token / project reachability
-  glops lint branch-name --title "..." --issue 12 --kind fix
-  glops lint commit -m "feat(qa): ..."              # must pass before git commit
-  glops mr create --title "fix(qa): ..." -d @/tmp/mr-body.md --close-issue 12
-  glops mr merge 12 --squash --yes                  # high risk: --dry-run first
+  ln -sf <skill>/scripts/git_lint.py ~/.local/bin/git-lint
+  git-lint commit -m "feat(qa): ..."                # must pass before git commit
+  git-lint branch                                   # current branch vs. convention
+  git-lint branch-name --title "..." --issue 12 --kind fix
+  gh pr create --fill --base main                   # GitHub host
+  git push -o merge_request.create -o merge_request.target=main   # GitLab without glab
   ```
-  Risk is graded rather than uniform: creation, comments, field updates, approve and branch creation run directly; merges, deletes and any DELETE require `--yes` and fail hard without it in non-interactive contexts, so "assume the user agreed" is structurally impossible. Labels, assignees and milestones are never inferred — query `glops project labels` and ask. Tokens never reach output, logs or `--json`; `doctor` reports only the token's source.
-- **Output**: Rendered tables by default (long text truncated) or `--json` carrying GitLab's raw objects with official field names, for anything a machine or an agent must reason about. Repository-level `commit-msg` / `pre-push` hooks ship with it and degrade gracefully (warn and allow) when `glops` is not on `PATH`; 31 unit tests cover the convention linter.
+  Risk is graded, not uniform: local commits, branch creation, opening an MR/PR and commenting run directly; merging, deleting a branch, force-pushing and rewriting pushed history require a read-only preview plus explicit consent first. Rules are privileged over history-in-the-abstract but not over the repository itself -- sample `git log` and `git branch -r` first, and when the two conflict the repository wins.
+- **Output**: For the deterministic checks, `--json` emitting `ok` plus a `findings[]` list graded error / warning (`--strict` promotes warnings to failures). For the workflow itself: branch name, final message, lint verdict, push result and MR/PR link; for diagnosis, the failing layer (git / CLI / host API) with root cause and the fix command. Ships `commit-msg` and `pre-push` hooks that degrade gracefully (warn and allow) when `git-lint` is absent, and 31 unit tests behind the rules module.
 
 ---
 
+### 4. Cognitive Learning & Education Lab
 ### 4. Cognitive Learning & Education Lab
 
 #### 26. grasp (Ten-Dimension Cognitive Framework x Feynman Accelerated Learning)

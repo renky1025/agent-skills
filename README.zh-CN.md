@@ -56,7 +56,7 @@ agent-skills/
 |   +-- clean-code/                   # 《Clean Code》17 章全书知识体系与重构指南
 |   +-- design-md-extractor/          # Web 视觉设计系统逆向提取器 (DESIGN.md)
 |   +-- github-analyzer/              # GitHub 仓库极速 5 维解构报告生成器
-|   +-- gitlab-ops/                   # GitLab REST v4 + PAT CLI：issue / MR / 分支 / 提交 + 规范校验
+|   +-- git-workflow/                 # 宿主无关的 git 协作：确定性规范校验 + gh/glab 路由
 |   +-- jira-server-pat-cli/          # Jira Server/Data Center 通用管理 CLI
 |   +-- llm-aiops/                    # 大模型 AIOps 运维与根因定位研究参考库
 |   +-- project-workflow/             # 既有项目的上下文定位与轻量工作流路由
@@ -116,7 +116,7 @@ agent-skills/
 | **skill-security-check** | 工程 | 11 项静态安全审计扫描（注入、越权、敏感路径、凭证泄漏） | `security-check.js`, 技能审计, 漏洞扫描 | Node.js, TypeScript |
 | **github-analyzer** | 工程 | 5 维度 GitHub 仓库极速解构分析（定位/痛点/架构/上手/亮点） | 分析 GitHub 项目, review this repo | Python / Node.js, curl |
 | **design-md-extractor** | 工程 | 从 Web 逆向提取排版/配色/空间规范并输出 DESIGN.md | 提取设计系统, 页面设计规范, DESIGN.md | 浏览器 / Node.js |
-| **gitlab-ops** | 工程 | GitLab REST v4 + PAT CLI：issue / MR / 分支 / 提交操作，Conventional Commits 与分支命名校验，内部 CA 与多实例支持，dry-run + `--yes` 风险分级 | GitLab 提 issue, 建 MR, review MR, commit 规范, glops | Python 3.11+ 标准库 |
+| **git-workflow** | 工程 | 宿主无关的 git 协作：commit/分支名确定性校验（纯本地、离线、可进 hook 与 CI）、git / gh / glab 宿主路由、内部 CA 与多账号处理、风险分级确认 | commit 规范, 分支命名, 建 PR, review MR, commit-msg hook, TLS 证书报错 | Python 3.11+ 标准库，`gh` 或 `glab`（可选） |
 | **jira-server-pat-cli** | 工程 | 通用 Jira Server/Data Center REST CLI，支持 PAT 本地持久化（0600 配置复用）、内部 CA、元数据发现和完整 issue 生命周期 | Jira CLI, PAT, JQL, issue 管理 | Python 3 标准库 |
 | **llm-aiops** | 工程 | 大模型在云原生运维、故障定位（RCA）与日志解析的研究知识库 | AIOps, 根因定位, 故障排查知识库 | 无 |
 | **project-workflow** | 工程 | 定位项目自带说明/构建/测试入口，再路由到一条可验证工作流（新增/排错/重构/项目特有），并显式报告未验证范围 | 项目工作流, 从哪读起, 验证范围 | 无 |
@@ -396,23 +396,24 @@ agent-skills/
 - **判定规则**：文档与可执行结果冲突时以实际执行结果为准并报告差异，不静默择一；无法建立最小复现时先补观测而不是凭猜测改代码；影响面超出当前验证能力时先缩小改动，而不是降低验证标准。
 - **核心产出**：可直接交接的上下文包：定位结论（项目根目录、当前基线、关键入口）、工作流选择与理由、验证结果（命令、实际结果、通过/失败）、显式声明的未验证范围与盲点。相关能力只引用不重复：`agent-coding-style`、`workbuddy-context-handoff`、`clean-code`、`claude-simplify`。
 
-#### 25. gitlab-ops (GitLab REST v4 CLI 与提交规范校验)
-- **功能特性**：单入口 CLI（`scripts/glops.py`，包实现在 `scripts/glops/`），把原先只能在 Web 上点鼠标完成的 GitLab 操作变成可脚本化、可自检、对 agent 可靠的命令：issue 增删改查与评论、merge request 全流程（创建 / 看改动 / 批准 / 评论 / 合并）、分支与提交查询、tag 列举与远端文件读取，外加**对 commit message 与分支名的确定性规范校验**（判据取仓库内的规范文档）。三条设计取向是强制项而非建议：只走 REST v4 + PAT（浏览器会话 cookie 会被 2FA 与 CSRF 打断、无法在 CI 复用）；`references/conventions.md` 是规范唯一权威，linter 只判定机器可判的部分；写操作先 `--dry-run` 预览，不可逆或影响他人的操作必须 `--yes`。通过显式 `--ca-bundle` 支持内部 CA 签发的自托管实例（Python 默认 SSL 上下文不读 macOS Keychain，`curl` 能通不代表脚本能通），多实例按名称或环境变量切换；`--project` 从 `git remote origin` 推断，因此在仓库内多数命令无需指定项目。
-- **触发意图**：GitLab 提 issue、建 MR、review MR、合并 MR、commit message 规范、分支命名规范、`glops`、GitLab API、PAT、自托管 GitLab TLS。
+#### 25. git-workflow (宿主无关的 git 协作工作流与确定性规范校验)
+- **功能特性**：宿主无关的 git 协作技能，只做三件事，并明确拒绝第四件。①**确定性规范校验**：`scripts/git_lint.py`（规则在 `scripts/lint_rules.py`）对 commit message 与分支名给出确定结论，纯本地执行——无网络、无配置、无第三方依赖，因此在 git hook 与 CI 中行为一致。②**宿主路由**：同一个动作按 origin 是 github.com / GHES、GitLab 实例、还是没装 `glab` 的自托管宿主，分别映射到 `gh`、`glab` 或 git 原生 push options，覆盖认证、多账号与多实例、以及内部 CA 路径（`git config http.sslCAInfo`——`curl` 读 macOS Keychain，能通不代表 Python 或 Go 客户端也通）。③**分层排障**：连不上 / 没认证 / 没权限 / 被规则拦四类症状相似但修复不同，先分层再动手。刻意不做：不封装原生 git（提交、rebase、冲突解决交给 git 本体），不自研宿主 REST 客户端——原先自建的 GitLab 客户端已删除而非与 `glab` 并存，理由是重复实现成熟能力只会同时维护两套 bug。
+- **触发意图**：commit 规范、分支命名规范、Conventional Commits、建 PR、建 MR、review MR、commit-msg hook、TLS 证书报错、推送被拒、多账号切换宿主。
 - **调用方式**：
   ```bash
-  python3 <skill>/scripts/glops.py init --url https://gitlab.example.com --set-default
-  glops doctor                                      # 配置 / TLS / token / 项目可达
-  glops lint branch-name --title "..." --issue 12 --kind fix
-  glops lint commit -m "feat(qa): ..."              # 提交前必须通过
-  glops mr create --title "fix(qa): ..." -d @/tmp/mr-body.md --close-issue 12
-  glops mr merge 12 --squash --yes                  # 高风险：先 --dry-run
+  ln -sf <skill>/scripts/git_lint.py ~/.local/bin/git-lint
+  git-lint commit -m "feat(qa): ..."                # 提交前必须通过
+  git-lint branch                                   # 当前分支是否符合约定
+  git-lint branch-name --title "..." --issue 12 --kind fix
+  gh pr create --fill --base main                   # GitHub 宿主
+  git push -o merge_request.create -o merge_request.target=main   # GitLab 无 glab
   ```
-  风险分级而非一刀切：创建、评论、字段更新、approve、建分支直接执行；合并、删除与任何 DELETE 必须 `--yes`，非交互环境缺该参数会硬失败，"假设用户同意"在结构上不可能发生。label / assignee / milestone 一律不推断——先 `glops project labels` 查再问人。token 不进入输出、日志与 `--json`，`doctor` 只报来源。
-- **核心产出**：默认渲染表格（长文本截断），或 `--json` 返回 GitLab 原始对象（字段与官方文档一致），供机器或 agent 判断。随技能附带仓库级 `commit-msg` / `pre-push` hook，`glops` 不在 PATH 时只告警放行、不阻塞提交；31 个单元测试覆盖规范校验逻辑。
+  风险分级而非一刀切：本地提交、开分支、建 MR/PR、评论直接执行；合并、删分支、强推、改写已推送历史必须先只读预览并取得明确同意。规范优先于「一般惯例」但不优先于仓库本身——先 `git log` 与 `git branch -r` 采样，两者冲突时以仓库历史为准。
+- **核心产出**：确定性校验部分输出 `--json`（`ok` + `findings[]`，按 error / warning 分级，`--strict` 把 warning 也判为失败）。工作流部分输出分支名、最终 message、lint 结论、推送结果与 MR/PR 链接；排障部分输出失败所在层（git / CLI / 宿主 API）+ 根因 + 修复命令。附带 `commit-msg` 与 `pre-push` hook，`git-lint` 不在 PATH 时告警放行不阻塞提交；规则模块背后有 31 个单元测试。
 
 ---
 
+### 四、认知学习与教育实验室 (Cognitive Learning & Education)
 ### 四、认知学习与教育实验室 (Cognitive Learning & Education)
 
 #### 26. grasp (十维认知框架 x 费曼加速学习协议)

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# commit-msg hook：校验 Conventional Commits 格式。
+# 安装：cp 到 <repo>/.git/hooks/commit-msg && chmod +x
+# 入口覆盖：export GIT_LINT=/path/to/scripts/git_lint.py（默认从 PATH 找 git-lint）
+set -euo pipefail
+
+GIT_LINT="${GIT_LINT:-$(command -v git-lint || true)}"
+
+if [ -z "$GIT_LINT" ] || [ ! -f "$GIT_LINT" ]; then
+  echo "commit-msg: 未找到 git-lint（请装到 PATH 或设 GIT_LINT），跳过校验" >&2
+  exit 0
+fi
+
+exec python3 "$GIT_LINT" commit -f "$1"

@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from glops import conventions as cv  # noqa: E402
+import lint_rules as cv  # noqa: E402
 
 
 def codes(findings):
